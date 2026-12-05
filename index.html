@@ -1,0 +1,3272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050508">
+  <title>Залипалка — шарики и кольца</title>
+  <style>
+:root {
+  --ph: calc(100dvh - 28px);
+  --pw: min(100vw, calc(var(--ph) * 9 / 16));
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --pink: #ff2d55;
+  --yellow: #ffd60a;
+}
+@media (max-width: 640px), (max-height: 560px) {
+  :root { --ph: 100dvh; --pw: 100vw; }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; color: #fff; font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body {
+  background:
+    radial-gradient(60vw 60vh at 12% 18%, #3a1a6a44, transparent 60%),
+    radial-gradient(60vw 60vh at 88% 82%, #0b4a5c44, transparent 60%),
+    #050508;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- лента ---------- */
+.feed {
+  position: fixed; inset: 0;
+  overflow-y: scroll; scroll-snap-type: y mandatory;
+  scrollbar-width: none; overscroll-behavior: contain;
+}
+.feed::-webkit-scrollbar { display: none; }
+.card { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; }
+
+.phone {
+  position: relative; isolation: isolate;
+  width: var(--pw); height: var(--ph);
+  border-radius: 26px; overflow: hidden; background: #07070f;
+  box-shadow: 0 0 0 1px #ffffff14, 0 40px 120px -20px #000, 0 0 90px -30px #7c4dff66;
+}
+@media (max-width: 640px), (max-height: 560px) { .phone { border-radius: 0; box-shadow: none; } }
+
+.phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.phone::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; z-index: 1; pointer-events: none;
+  background: linear-gradient(transparent, #000b);
+}
+
+/* ---------- кнопки справа ---------- */
+.actions { position: absolute; right: 8px; bottom: 60px; z-index: 3; display: flex; flex-direction: column; gap: 9px; }
+.act { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px #000c; }
+.act .ic {
+  width: 43px; height: 43px; border-radius: 50%; display: grid; place-items: center;
+  background: #ffffff1f; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: transform .15s, background-color .2s, color .2s;
+}
+.act .ic svg { width: 24px; height: 24px; }
+.act:hover .ic { background: #ffffff30; }
+.act:active .ic { transform: scale(.88); }
+.act.like.on .ic { color: var(--pink); background: #ff2d5526; }
+.act.tune .ic { color: var(--yellow); }
+.act.like.on .ic svg { animation: likePop .45s; }
+@keyframes likePop { 0% { transform: scale(.5); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+
+.caption {
+  position: absolute; left: 14px; right: 74px; bottom: 18px; z-index: 3; pointer-events: none;
+  font-size: 13.5px; line-height: 1.4; text-shadow: 0 1px 4px #000;
+}
+.caption b { font-weight: 800; }
+.caption span { color: #ffffffd0; }
+
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #ffffff22; z-index: 4; }
+.progress i {
+  display: block; height: 100%; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--pink), var(--yellow)); transition: transform .25s ease-out;
+}
+
+.heart-pop {
+  position: absolute; z-index: 5; width: 100px; height: 100px; margin: -50px 0 0 -50px;
+  color: var(--pink); pointer-events: none; filter: drop-shadow(0 6px 16px #ff2d5599);
+  animation: heart .9s ease-out forwards;
+}
+@keyframes heart {
+  0%   { transform: rotate(var(--r)) scale(.2); opacity: 0; }
+  15%  { transform: rotate(var(--r)) scale(1.15); opacity: 1; }
+  30%  { transform: rotate(var(--r)) scale(.95); }
+  100% { transform: rotate(var(--r)) translateY(-130px) scale(1.4); opacity: 0; }
+}
+
+/* ---------- верхняя панель ---------- */
+.topbar {
+  position: fixed; z-index: 20; top: calc((100dvh - var(--ph)) / 2); left: 50%; transform: translateX(-50%);
+  width: var(--pw); height: 54px; padding: 0 12px 0 16px;
+  display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+}
+.topbar > * { pointer-events: auto; }
+.logo {
+  font-weight: 900; font-size: 20px; letter-spacing: -.03em; display: flex; align-items: center; gap: 5px;
+  background: linear-gradient(90deg, #fff 0%, var(--yellow) 55%, var(--pink) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.logo i { width: 7px; height: 7px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 10px var(--pink); animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.tgl {
+  position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 17px;
+  background: #ffffff18; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: opacity .2s, background-color .2s;
+}
+.tgl:hover { background: #ffffff2a; }
+.tgl.off { opacity: .5; }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.make-btn {
+  height: 38px; padding: 0 15px; border-radius: 999px; font-size: 14px; font-weight: 850; color: #111;
+  background: linear-gradient(90deg, var(--yellow), #ff8a3d 60%, var(--pink));
+  box-shadow: 0 6px 20px -6px #ff2d55aa; transition: transform .15s;
+}
+.make-btn:hover { transform: translateY(-1px); }
+.make-btn:active { transform: scale(.95); }
+
+/* ---------- «своя залипалка» ---------- */
+.maker {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
+  background: #000a; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s;
+}
+.maker.open { opacity: 1; visibility: visible; }
+.maker-sheet {
+  width: var(--pw); max-height: min(90dvh, var(--ph)); overflow-y: auto; overscroll-behavior: contain;
+  margin-bottom: calc((100dvh - var(--ph)) / 2); padding: 18px 16px 20px;
+  background: #14121fF2; border: 1px solid #ffffff1c; border-radius: 22px 22px 26px 26px;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transform: translateY(40px); transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+@media (max-width: 640px), (max-height: 560px) { .maker-sheet { border-radius: 22px 22px 0 0; } }
+.maker.open .maker-sheet { transform: none; }
+.maker-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.maker-head { align-items: flex-start; }
+.maker-head h2 { font-size: 21px; font-weight: 850; letter-spacing: -.02em; line-height: 1.15; }
+.maker-sub { margin-top: 4px; font-size: 13px; line-height: 1.35; color: #ffffff99; }
+.maker-sub b { color: #fff; font-weight: 750; }
+.maker-x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; font-size: 15px; }
+.maker-x:hover { background: #ffffff26; }
+
+.say { position: relative; }
+.say textarea {
+  display: block; width: 100%; resize: none; outline: none;
+  padding: 12px 54px 12px 14px; border-radius: 16px; border: 1.5px solid #ffffff24; background: #ffffff0d;
+  color: #fff; font: 600 16px/1.4 var(--font); transition: border-color .2s;
+}
+.say textarea:focus { border-color: var(--yellow); }
+.say textarea::placeholder { color: #ffffff60; }
+.mic { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #ffffff1c; }
+.mic[hidden] { display: none; }
+.mic svg { width: 21px; height: 21px; }
+.mic:hover { background: #ffffff2e; }
+.mic.on { background: var(--pink); animation: micPulse 1.2s infinite; }
+@keyframes micPulse { 0% { box-shadow: 0 0 0 0 #ff2d5588; } 100% { box-shadow: 0 0 0 14px #ff2d5500; } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.chips button {
+  padding: 7px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #ffffffdd;
+  background: #ffffff10; border: 1px solid #ffffff1e; transition: background-color .15s;
+}
+.chips button:hover { background: #ffffff24; }
+
+.go {
+  display: block; width: 100%; height: 50px; border-radius: 14px; font-size: 17px; font-weight: 850; color: #111;
+  background: linear-gradient(90deg, var(--yellow), #ff8a3d 60%, var(--pink)); transition: opacity .2s, transform .15s;
+}
+.go:active { transform: scale(.98); }
+.go:disabled { opacity: .65; cursor: progress; }
+.go.ghost { height: 46px; margin-top: 14px; font-size: 15px; color: #fff; background: #ffffff18; }
+.go.slim { height: 40px; margin-top: 8px; font-size: 14px; font-weight: 700; color: #ffffffcc; background: transparent; border: 1px solid #ffffff22; }
+.go.slim:hover { background: #ffffff10; }
+.note { min-height: 18px; margin: 8px 2px 2px; font-size: 13px; line-height: 1.4; color: #ffffffa8; }
+
+#makerMore { margin-top: 6px; padding-top: 8px; border-top: 1px solid #ffffff14; }
+#makerMore summary { cursor: pointer; list-style: none; padding: 6px 0; font-size: 15px; font-weight: 750; color: #ffffffd8; }
+#makerMore summary::-webkit-details-marker { display: none; }
+#makerMore summary::before { content: "▸ "; }
+#makerMore[open] summary::before { content: "▾ "; }
+
+.knobs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; margin-top: 10px; }
+.knobs label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #ffffffc4; }
+.knobs label > span { display: flex; justify-content: space-between; gap: 6px; }
+.knobs label b { color: #fff; font-weight: 800; white-space: nowrap; }
+.knobs .row { grid-column: 1 / -1; }
+.knobs .check { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; }
+.knobs select, .knobs input:not([type]) {
+  height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #ffffff24; background: #ffffff0d;
+  color: #fff; font: 600 15px var(--font); outline: none;
+}
+.knobs select:focus, .knobs input:not([type]):focus { border-color: var(--yellow); }
+.knobs select option { color: #111; }
+.knobs input[type=range] { width: 100%; accent-color: var(--yellow); }
+.knobs input[type=checkbox] { flex: none; width: 19px; height: 19px; accent-color: var(--pink); }
+.knobs input.hue {
+  -webkit-appearance: none; appearance: none; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.knobs input.hue::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid #111; }
+.knobs input.hue::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #111; }
+.knobs[data-mode=rings] [data-only]:not([data-only~=rings]):not([data-only=mono]),
+.knobs[data-mode=grow] [data-only]:not([data-only~=grow]):not([data-only=mono]),
+.knobs[data-mode=freeze] [data-only]:not([data-only~=freeze]):not([data-only=mono]),
+.knobs[data-mode=fractal] [data-only]:not([data-only~=fractal]):not([data-only=mono]),
+.knobs[data-mode=pack] [data-only]:not([data-only~=pack]):not([data-only=mono]),
+.knobs[data-mode=pendulum] [data-only]:not([data-only~=pendulum]):not([data-only=mono]),
+.knobs[data-mode=strings] [data-only]:not([data-only~=strings]):not([data-only=mono]),
+.knobs[data-rainbow="1"] [data-only=mono] { display: none; }
+
+/* ---------- кнопки сбоку (десктоп) ---------- */
+.side-nav {
+  position: fixed; z-index: 20; top: 50%; transform: translateY(-50%);
+  left: calc(50vw + var(--pw) / 2 + 26px);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.side-nav button {
+  width: 46px; height: 46px; border-radius: 50%; font-size: 15px; display: grid; place-items: center;
+  background: #ffffff10; border: 1px solid #ffffff1c; transition: background-color .2s;
+}
+.side-nav button:hover { background: #ffffff24; }
+@media (max-width: 900px) { .side-nav { left: auto; right: 14px; } }
+@media (max-width: 640px), (max-height: 560px) { .side-nav { display: none; } }
+
+/* ---------- стартовый экран ---------- */
+.start {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(circle at 50% 40%, #1d1546c8, #000000ec);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: opacity .45s, visibility .45s;
+}
+.start.hide { opacity: 0; visibility: hidden; }
+.start-box { text-align: center; padding: 24px; max-width: 440px; }
+.start h1 {
+  font-size: 54px; font-weight: 900; letter-spacing: -.04em;
+  background: linear-gradient(90deg, #fff, var(--yellow) 55%, var(--pink));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.start p { color: #ffffffbb; margin: 10px 0 30px; font-size: 18px; line-height: 1.45; }
+.play {
+  width: 94px; height: 94px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center;
+  background: #fff; color: #111; animation: pulse 1.8s infinite;
+}
+.play svg { width: 40px; height: 40px; margin-left: 6px; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 #ffffff66; } 100% { box-shadow: 0 0 0 28px #ffffff00; } }
+.start small { display: block; margin-top: 26px; color: #ffffff77; font-size: 13px; line-height: 1.6; }
+
+/* ---------- тост ---------- */
+.toast {
+  position: fixed; z-index: 60; left: 50%; bottom: calc((100dvh - var(--ph)) / 2 + 100px);
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none; white-space: nowrap;
+  padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 650;
+  background: #000d; border: 1px solid #ffffff22; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: opacity .25s, transform .25s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- залипалки, которые пишет ИИ ---------- */
+.go.stop { color: #ff8fa6; border-color: #ff2d5555; }
+.go[hidden] { display: none; }
+.maker.is-gen #makerMore { display: none; }
+.make-btn.busy { background: linear-gradient(90deg, #7c4dff, #ff2d55, #ffd60a, #7c4dff); background-size: 300% 100%; color: #fff; animation: busyFlow 2.4s linear infinite; }
+@keyframes busyFlow { to { background-position: -300% 0; } }
+.gen-error {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px 62px;
+  background: #07070fd9; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.ge-box { max-width: 300px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.ge-ic { font-size: 44px; line-height: 1; }
+.ge-box b { font-size: 19px; font-weight: 850; }
+.ge-box small { font: 500 12px/1.4 ui-monospace, Menlo, monospace; color: #ffffff99; word-break: break-word; max-height: 5.6em; overflow: hidden; }
+.ge-box button { width: 220px; height: 44px; border-radius: 12px; font-size: 15px; font-weight: 800; }
+.ge-fix { color: #111; background: linear-gradient(90deg, var(--yellow), #ff8a3d 60%, var(--pink)); }
+.ge-fix:disabled { opacity: .7; cursor: progress; }
+.ge-fix[hidden] { display: none; }
+.ge-again { color: #fff; background: #ffffff1c; }
+
+/* ---------- разделы сверху ---------- */
+.tabs {
+  position: fixed; z-index: 19; top: calc((100dvh - var(--ph)) / 2 + 48px); left: 50%; transform: translateX(-50%);
+  width: var(--pw); display: flex; gap: 0; padding: 0 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; }
+.tabs button:first-child { margin-left: auto; }
+.tabs button:last-child { margin-right: auto; }
+.tabs button {
+  pointer-events: auto; position: relative; padding: 6px 9px 10px; font-size: 15px; font-weight: 800; letter-spacing: -.01em;
+  color: #ffffff85; text-shadow: 0 1px 6px #000c; transition: color .2s;
+}
+.tabs button:hover { color: #ffffffcc; }
+.tabs button.on { color: #fff; }
+.tabs button.on::after {
+  content: ""; position: absolute; left: 50%; bottom: 3px; width: 22px; height: 3px; margin-left: -11px;
+  border-radius: 3px; background: #fff; box-shadow: 0 0 8px #fff8;
+}
+@media (max-width: 430px) { .tabs button { font-size: 14px; padding: 6px 6px 10px; } }
+
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="logo">залипалка<i></i></div>
+    <div class="top-right">
+      <button id="btnMake" class="make-btn" title="Сделать свою залипалку">✨ Своя</button>
+      <button id="btnSound" class="tgl" title="Звук (M)">🔊</button>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs" aria-label="Разделы">
+    <button data-sec="ball" class="on">Шарики</button>
+    <button data-sec="cube">Кубики</button>
+    <button data-sec="triangle">Треугольники</button>
+    <button data-sec="fractal">Фракталы</button>
+    <button data-sec="misc">Разное</button>
+  </nav>
+
+  <div id="maker" class="maker">
+    <div class="maker-sheet" role="dialog" aria-modal="true" aria-labelledby="makerTitle">
+      <div class="maker-head">
+        <div>
+          <h2 id="makerTitle">Что поменять?</h2>
+          <p class="maker-sub">Меняется видео, которое сейчас на экране: <b id="makerNow"></b></p>
+        </div>
+        <button id="makerClose" class="maker-x" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="say">
+        <textarea id="makerText" rows="3" maxlength="400" placeholder="Например: быстрее, 5 шариков, всё розовое — или что-то совсем новое: квадраты вместо колец, лабиринт, шарики падают в стаканы"></textarea>
+        <button id="makerMic" class="mic" hidden aria-label="Сказать голосом" title="Сказать голосом">
+          <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="chips" id="makerChips">
+        <button>❄️ замерзают через 3 секунды</button>
+        <button>быстрее</button>
+        <button>медленнее</button>
+        <button>5 шариков соревнуются</button>
+        <button>+2 шарика за кольцо</button>
+        <button>щели спиралью</button>
+        <button>без гравитации</button>
+        <button>всё розовое</button>
+        <button>40 тонких колец</button>
+        <button>растущий шарик</button>
+      </div>
+      <button id="makerGo" class="go">Поменять ✨</button>
+      <button id="makerNew" class="go ghost slim">＋ Сделать отдельным новым видео</button>
+      <button id="makerStop" class="go ghost slim stop" hidden>■ Остановить</button>
+      <p id="makerNote" class="note" aria-live="polite"></p>
+
+      <details id="makerMore">
+        <summary>Настроить вручную</summary>
+        <form id="makerForm" class="knobs" data-mode="rings" data-rainbow="1">
+          <label class="row"><span>Что крутится</span>
+            <select name="mode"><option value="rings">Кольца с щелями</option><option value="freeze">Замерзающие шарики</option><option value="grow">Растущий шарик</option><option value="fractal">Фрактал</option><option value="pack">Круги заполняют фигуру</option><option value="pendulum">Маятники</option><option value="strings">Узоры из ниток</option></select></label>
+          <label class="row" data-only="pack"><span>Какую фигуру</span>
+            <select name="container"><option value="trapezoid">Трапеция</option><option value="heart">Сердце</option><option value="star">Звезда</option><option value="triangle">Треугольник</option><option value="square">Квадрат</option></select></label>
+          <label class="row" data-only="rings freeze grow"><span>Фигура</span>
+            <select name="shape"><option value="ball">Шарики</option><option value="cube">Кубики</option><option value="triangle">Треугольники</option></select></label>
+          <label class="row" data-only="fractal"><span>Какой фрактал</span>
+            <select name="fractal"><option value="tree">Дерево</option><option value="dragon">Кривая дракона</option><option value="koch">Снежинка Коха</option><option value="sierpinski">Треугольник Серпинского</option><option value="pythagoras">Дерево Пифагора</option></select></label>
+          <label class="row"><span>Надпись сверху</span><input name="title" maxlength="40" placeholder="Выберется ли шарик? 🤔"></label>
+          <label data-only="rings"><span>Колец <b data-out="rings"></b></span><input type="range" name="rings" min="3" max="40" step="1"></label>
+          <label data-only="rings freeze fractal pack pendulum strings"><span>Скорость <b data-out="spin"></b></span><input type="range" name="spin" min="0.1" max="4" step="0.1"></label>
+          <label data-only="rings freeze"><span>Ширина щели <b data-out="gap"></b></span><input type="range" name="gap" min="15" max="120" step="1"></label>
+          <label data-only="rings freeze"><span>Толщина колец <b data-out="thickness"></b></span><input type="range" name="thickness" min="3" max="24" step="1"></label>
+          <label data-only="rings" class="row"><span>Как крутятся</span>
+            <select name="dir"><option value="alternate">В разные стороны</option><option value="same">В одну сторону</option><option value="spiral">Щели спиралью</option></select></label>
+          <label data-only="rings"><span>Шариков <b data-out="balls"></b></span><input type="range" name="balls" min="1" max="6" step="1"></label>
+          <label data-only="rings"><span>+ за кольцо <b data-out="spawn"></b></span><input type="range" name="spawn" min="0" max="3" step="1"></label>
+          <label data-only="rings freeze grow"><span>Размер фигуры <b data-out="ballSize"></b></span><input type="range" name="ballSize" min="5" max="30" step="1"></label>
+          <label data-only="rings freeze grow"><span>Гравитация <b data-out="gravity"></b></span><input type="range" name="gravity" min="0" max="3000" step="100"></label>
+          <label data-only="freeze"><span>Замерзает через <b data-out="life"></b></span><input type="range" name="life" min="1" max="10" step="0.5"></label>
+          <label data-only="grow"><span>Рост за удар <b data-out="growth"></b></span><input type="range" name="growth" min="1" max="12" step="0.5"></label>
+          <label class="check" data-only="rings"><input type="checkbox" name="race"> Соревнование: у каждого шарика свой цвет и счёт</label>
+          <label class="check" data-only="rings"><input type="checkbox" name="collide"> Шарики толкаются</label>
+          <label class="check"><input type="checkbox" name="rainbow"> Радуга</label>
+          <label class="row" data-only="mono"><span>Цвет</span><input type="range" name="hue" min="0" max="360" step="1" class="hue"></label>
+        </form>
+        <button id="makerRun" class="go ghost">Применить к этому видео</button>
+      </details>
+    </div>
+  </div>
+
+  <main id="feed" class="feed"></main>
+
+  <nav class="side-nav">
+    <button id="navUp" title="Предыдущее (↑)">▲</button>
+    <button id="navDown" title="Следующее (↓)">▼</button>
+  </nav>
+
+  <div id="start" class="start">
+    <div class="start-box">
+      <h1>залипалка</h1>
+      <p>Шарик пытается вырваться<br>из крутящихся колец.</p>
+      <button class="play" aria-label="Начать">
+        <svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.2-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg>
+      </button>
+      <small>Нажми, чтобы включить звук<br>Листай свайпом, колёсиком или ↑ ↓</small>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <template id="cardTpl">
+    <section class="card">
+      <div class="phone">
+        <canvas></canvas>
+        <aside class="actions">
+          <button class="act like" aria-label="Нравится">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.7 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.1 1.8-1.9 3.2-3.1 5.4-3.1 3.9 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg></span>
+            <span class="n"></span>
+          </button>
+          <button class="act share" aria-label="Поделиться">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M14 4l8 7.5-8 7.5v-4.5c-5.5 0-9 1.6-12 5.5 1-5.6 4.4-10.6 12-11.5V4z" fill="currentColor"/></svg></span>
+            <span class="n">Поделиться</span>
+          </button>
+          <button class="act tune" aria-label="Сделать свою">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M7.5 5.6 10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zM14.37 7.29a1 1 0 0 0-1.41 0L1.29 18.96a1 1 0 0 0 0 1.41l2.34 2.34a1 1 0 0 0 1.41 0L16.7 11.05a1 1 0 0 0 0-1.41zm-1.03 5.49-2.12-2.12 2.44-2.44 2.12 2.12z" fill="currentColor"/></svg></span>
+            <span class="n">Своя</span>
+          </button>
+          <button class="act again" aria-label="Заново">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6.5 12 11V8a5 5 0 1 1-5 5H4a8 8 0 1 0 8-8z" fill="currentColor"/></svg></span>
+            <span class="n">Заново</span>
+          </button>
+        </aside>
+        <div class="caption"><b></b> <span></span></div>
+        <div class="progress"><i></i></div>
+      </div>
+    </section>
+  </template>
+
+  <script>
+/* Звук: всё синтезируется на лету через Web Audio — никаких файлов.
+   Отскок = следующая нота мелодии, разбитое кольцо = «дзынь» + аккорд. */
+window.Sound = (() => {
+  let ctx = null, master = null, sfx = null, verb = null, noise = null;
+  let enabled = true, lastBounce = 0, lastBlip = 0;
+
+  const SCALE = [0, 2, 4, 7, 9]; // мажорная пентатоника — любые ноты звучат приятно
+  const MELODY = [0, 2, 4, 5, 4, 2, 3, 1, 0, 2, 4, 7, 6, 4, 5, 3, 2, 4, 5, 7, 6, 5, 4, 2, 3, 2, 1, 2, 4, 3, 1, 0];
+  const BASE = 261.63; // до первой октавы
+  const freq = (deg) => {
+    const o = Math.floor(deg / 5);
+    return BASE * Math.pow(2, (SCALE[((deg % 5) + 5) % 5] + 12 * o) / 12);
+  };
+
+  function impulse(sec) {
+    const len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    return buf;
+  }
+
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    // на айфоне звук играет, даже если включён беззвучный режим (iOS 17+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* нет — и ладно */ }
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 6;
+    comp.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = enabled ? 1 : 0; master.connect(comp);
+    sfx = ctx.createGain(); sfx.gain.value = 0.6; sfx.connect(master);
+    verb = ctx.createConvolver(); verb.buffer = impulse(2.4);
+    const wet = ctx.createGain(); wet.gain.value = 0.3;
+    verb.connect(wet); wet.connect(sfx);
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  const ready = () => !!ctx && enabled && ctx.state === 'running';
+
+  function tone(f, t, { type = 'triangle', dur = 0.4, vol = 0.2, attack = 0.004, glide = 0, wet = 0.6 } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (glide) o.frequency.exponentialRampToValueAtTime(f * glide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(sfx);
+    if (wet) { const s = ctx.createGain(); s.gain.value = wet; g.connect(s); s.connect(verb); }
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function hiss(t, { dur = 0.3, vol = 0.3, f = 3000, q = 0.8, type = 'bandpass' } = {}) {
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), w = ctx.createGain();
+    s.buffer = noise;
+    fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    w.gain.value = 0.4;
+    s.connect(fl); fl.connect(g); g.connect(sfx); g.connect(w); w.connect(verb);
+    s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+
+  return {
+    init,
+    get enabled() { return enabled; },
+    setEnabled(v) {
+      enabled = v;
+      if (master) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.03);
+    },
+
+    bounce(step, power = 1, gap = 0.05) {
+      if (!ready()) return;
+      const now = ctx.currentTime;
+      if (now - lastBounce < gap) return;
+      lastBounce = now;
+      const deg = MELODY[step % MELODY.length] + (Math.floor(step / MELODY.length) % 2 ? 5 : 0);
+      const f = freq(deg), v = 0.17 * Math.min(1.3, power);
+      tone(f, now, { type: 'triangle', dur: 0.55, vol: v });
+      tone(f * 2, now, { type: 'sine', dur: 0.25, vol: v * 0.4 });
+    },
+
+    shatter(level = 0) {
+      if (!ready()) return;
+      const t = ctx.currentTime, root = 3 + (level % 6);
+      hiss(t, { dur: 0.35, vol: 0.32, f: 2500 + (level % 10) * 150, q: 0.7 });
+      hiss(t, { dur: 0.12, vol: 0.35, f: 6000, type: 'highpass' });
+      [0, 2, 4].forEach((k, i) => tone(freq(root + k), t + i * 0.045, { type: 'sine', dur: 0.8, vol: 0.12 }));
+      tone(95, t, { type: 'sine', dur: 0.25, vol: 0.35, glide: 0.5, wet: 0 });
+    },
+
+    win() {
+      if (!ready()) return;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 8; i++) tone(freq(5 + i), t + i * 0.075, { type: 'triangle', dur: 0.9, vol: 0.12 });
+      tone(freq(5), t, { type: 'sine', dur: 1.8, vol: 0.12 });
+      tone(freq(7), t, { type: 'sine', dur: 1.8, vol: 0.08 });
+      hiss(t, { dur: 0.7, vol: 0.15, f: 7000, type: 'highpass' });
+    },
+
+    // новый круг: большой — низкая нота, маленький — высокая
+    blip(r) {
+      if (!ready()) return;
+      const now = ctx.currentTime;
+      if (now - lastBlip < 0.03) return;
+      lastBlip = now;
+      const f = freq(Math.max(0, Math.min(22, Math.round(22 - 2.6 * Math.log2(Math.max(1, r))))));
+      tone(f, now, { type: 'sine', dur: 0.5, vol: 0.05 + Math.min(0.12, r / 1500) });
+      if (r > 60) tone(f / 2, now, { type: 'triangle', dur: 0.9, vol: 0.12 });
+    },
+    // маятник прошёл середину
+    pluck(deg, vol = 0.08) {
+      if (!ready()) return;
+      tone(freq(deg), ctx.currentTime, { type: 'triangle', dur: 0.6, vol });
+    },
+
+    // колокольчик на каждый шаг фрактала — с каждым шагом выше
+    chime(level = 0) {
+      if (!ready()) return;
+      const t = ctx.currentTime, b = 3 + (level % 9);
+      [0, 2, 4].forEach((k, i) => tone(freq(b + k), t + i * 0.06, { type: 'sine', dur: 1.2, vol: 0.1 }));
+      tone(freq(b) / 2, t, { type: 'triangle', dur: 0.9, vol: 0.07 });
+    },
+
+    // «дзынь» льдинки — шарик замёрз
+    freeze(n = 0) {
+      if (!ready()) return;
+      const t = ctx.currentTime, d = 10 + (n % 5);
+      tone(freq(d), t, { type: 'sine', dur: 1.3, vol: 0.12 });
+      tone(freq(d + 2) * 2.01, t + 0.03, { type: 'sine', dur: 0.7, vol: 0.05 });
+      hiss(t, { dur: 0.16, vol: 0.2, f: 8000, type: 'highpass' });
+      hiss(t + 0.03, { dur: 0.3, vol: 0.1, f: 4500, q: 5 });
+    },
+
+    pop() {
+      if (!ready()) return;
+      const t = ctx.currentTime;
+      tone(170, t, { type: 'sine', dur: 0.55, vol: 0.55, glide: 0.3, wet: 0.2 });
+      hiss(t, { dur: 0.6, vol: 0.45, f: 1600, q: 0.5 });
+      for (let i = 0; i < 6; i++) tone(freq(12 - i * 2), t + 0.05 + i * 0.06, { type: 'triangle', dur: 0.6, vol: 0.08 });
+    },
+  };
+})();
+
+</script>
+  <script>
+/* Залипалки: шарик в крутящихся кольцах с щелями, шарик, который растёт от ударов,
+   шарики, которые по очереди замерзают внутри одного кольца (всё это — ещё и кубиками, и треугольниками),
+   и фракталы, которые вырастают из одной фигуры.
+   Мир: короткая сторона холста = 1000 единиц, координаты шариков — относительно центра колец. */
+(() => {
+  const TAU = Math.PI * 2;
+  const OUTER = 430;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+  const hsla = (h, s, l, a = 1) => `hsla(${Math.round(h)},${s}%,${Math.round(l)}%,${+a.toFixed(3)})`;
+  const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
+  const sound = () => window.Sound;
+
+  // цвет шарика → кружок-эмодзи и название (для счёта в соревнованиях)
+  const COLORS = [[15, '🔴', 'КРАСНЫЙ'], [40, '🟠', 'ОРАНЖЕВЫЙ'], [70, '🟡', 'ЖЁЛТЫЙ'], [170, '🟢', 'ЗЕЛЁНЫЙ'],
+    [260, '🔵', 'СИНИЙ'], [345, '🟣', 'ФИОЛЕТОВЫЙ'], [361, '🔴', 'КРАСНЫЙ']];
+  const colorOf = (h) => { h = ((h % 360) + 360) % 360; const c = COLORS.find((x) => h < x[0]); return { emoji: c[1], name: c[2] }; };
+
+  /* ---------- фигуры: шарик, кубик, треугольник ----------
+     Физика у всех одна (круг), рисуется фигура; r — радиус описанной окружности. */
+  const SIDES = { cube: 4, triangle: 3 };
+  const SHAPE_K = { ball: 1, cube: 1.15, triangle: 1.25 }; // во сколько раз фигура больше круга столкновений
+  function shapePath(c, shape, x, y, r, rot = 0) {
+    const n = SIDES[shape];
+    if (!n || r < 1.5) { c.moveTo(x + r, y); c.arc(x, y, Math.max(0, r), 0, TAU); return; }
+    const px = [], py = [];
+    for (let i = 0; i < n; i++) { const a = rot + (i * TAU) / n; px.push(x + Math.cos(a) * r); py.push(y + Math.sin(a) * r); }
+    const rr = 2 * r * Math.sin(Math.PI / n) * (n === 4 ? 0.2 : 0.15); // скруглённые углы
+    c.moveTo((px[n - 1] + px[0]) / 2, (py[n - 1] + py[0]) / 2);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; c.arcTo(px[i], py[i], px[j], py[j], rr); }
+    c.closePath();
+  }
+  // «шарик» в надписях → «кубик» / «треугольник» (окончания совпадают)
+  const SHAPE_WORD = { cube: 'кубик', triangle: 'треугольник' };
+  const SQUARE_EMOJI = { '🔴': '🟥', '🟠': '🟧', '🟡': '🟨', '🟢': '🟩', '🔵': '🟦', '🟣': '🟪' };
+  function shapeWords(str, shape) {
+    const w = SHAPE_WORD[shape];
+    if (!w || !str) return str;
+    let out = String(str).replace(/ШАРИК/g, w.toUpperCase()).replace(/Шарик/g, w[0].toUpperCase() + w.slice(1)).replace(/шарик/g, w);
+    if (shape === 'cube') out = out.replace(/🔴|🟠|🟡|🟢|🔵|🟣/gu, (m) => SQUARE_EMOJI[m]);
+    return out;
+  }
+
+  /* ================= общее ================= */
+  class Sim {
+    constructor(canvas, cfg) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.cfg = cfg;
+      this.scale = 1; this.W = 1000; this.H = 1000; this.cx = 500; this.cy = 500;
+      this.parts = []; this.waves = [];
+      this.shake = 0; this.flash = 0; this.t = 0; this.notes = 0; this.msg = null;
+      this.resize();
+    }
+
+    resize() {
+      const r = this.canvas.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return false;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      const changed = this.canvas.width !== w || this.canvas.height !== h;
+      if (changed) { this.canvas.width = w; this.canvas.height = h; }
+      this.scale = Math.min(w, h) / 1000;
+      this.W = w / this.scale; this.H = h / this.scale;
+      this.cx = this.W / 2;
+      this.cy = this.H / 2 + (this.H > 1300 ? 20 : 15);
+      if (changed) { this.bg = null; this.onCanvasResize(); }
+      return true;
+    }
+    onCanvasResize() {}
+    release() { this.canvas.width = 1; this.canvas.height = 1; }
+
+    // размер нарисованной фигуры (у растущей фигуры столкновения честные — по вершинам)
+    shapeR(r) { return r * (this.cfg.rigid ? 1 : SHAPE_K[this.cfg.shape] || 1); }
+    // от удара кубик/треугольник начинает крутиться по-другому
+    twist(b) { if (this.cfg.shape && this.cfg.shape !== 'ball') b.spin = clamp(-(b.spin || 0) * 0.5 + rand(-9, 9), -14, 14); }
+
+    // случайный поворот скорости + удержание скорости в коридоре, чтобы шарик не «засыпал»
+    kick(b) {
+      const c = this.cfg, j = rand(-c.jitter, c.jitter), cs = Math.cos(j), sn = Math.sin(j);
+      const vx = b.vx * cs - b.vy * sn, vy = b.vx * sn + b.vy * cs;
+      const sp = Math.hypot(vx, vy) || 1, ns = clamp(sp * (c.boost || 1), c.vmin, c.vmax);
+      b.vx = (vx / sp) * ns; b.vy = (vy / sp) * ns;
+    }
+
+    spark(x, y, hue, n, sp = 300, life = 0.6, size = 4) {
+      for (let i = 0; i < n && this.parts.length < 900; i++) {
+        const a = rand(0, TAU), v = rand(sp * 0.3, sp);
+        this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(life * 0.5, life), max: life,
+          hue: hue + rand(-20, 20), size: rand(size * 0.5, size), grav: 0.6 });
+      }
+    }
+
+    updateFx(dt) {
+      const drag = Math.exp(-1.6 * dt);
+      for (const p of this.parts) {
+        p.vx *= drag; p.vy = p.vy * drag + 900 * p.grav * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        if (p.vr) p.rot += p.vr * dt;
+      }
+      if (this.parts.length) this.parts = this.parts.filter((p) => p.life > 0);
+      for (const w of this.waves) { w.r += w.vr * dt; w.life -= dt; }
+      if (this.waves.length) this.waves = this.waves.filter((w) => w.life > 0);
+      this.shake = Math.max(0, this.shake - dt * 45);
+      this.flash = Math.max(0, this.flash - dt * 1.6);
+      if (this.msg) this.msg.t += dt;
+    }
+
+    draw() {
+      const c = this.ctx, cw = this.canvas.width, ch = this.canvas.height, s = this.scale;
+      if (cw < 4) return;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      if (!this.bg) {
+        const h = this.cfg.bgHue ?? 240;
+        const g = c.createRadialGradient(cw / 2, this.cy * s, 0, cw / 2, this.cy * s, Math.hypot(cw, ch) * 0.55);
+        g.addColorStop(0, `hsl(${h},45%,13%)`);
+        g.addColorStop(1, `hsl(${h},50%,3%)`);
+        this.bg = g;
+      }
+      c.fillStyle = this.bg;
+      c.fillRect(0, 0, cw, ch);
+
+      const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
+      c.setTransform(s, 0, 0, s, (this.cx + sx) * s, (this.cy + sy) * s);
+      this.render(c);
+      this.renderFx(c);
+      this.drawMsg(c);
+
+      c.setTransform(s, 0, 0, s, 0, 0);
+      if (this.flash > 0) { c.fillStyle = `rgba(255,255,255,${this.flash.toFixed(3)})`; c.fillRect(0, 0, this.W, this.H); }
+      this.hud(c);
+    }
+
+    renderFx(c) {
+      c.globalCompositeOperation = 'lighter';
+      c.lineCap = 'round';
+      for (const p of this.parts) {
+        const a = clamp(p.life / p.max, 0, 1);
+        if (p.kind === 'shard') {
+          const dx = Math.cos(p.rot) * p.len, dy = Math.sin(p.rot) * p.len;
+          c.strokeStyle = hsla(p.hue, 100, 62, a);
+          c.lineWidth = p.size;
+          c.beginPath(); c.moveTo(p.x - dx, p.y - dy); c.lineTo(p.x + dx, p.y + dy); c.stroke();
+        } else {
+          c.fillStyle = hsla(p.hue, 100, 62, a);
+          c.beginPath(); c.arc(p.x, p.y, p.size * (0.4 + 0.6 * a), 0, TAU); c.fill();
+        }
+      }
+      for (const w of this.waves) {
+        const a = clamp(w.life / w.max, 0, 1);
+        c.strokeStyle = hsla(w.hue, 100, 70, a * 0.8);
+        c.lineWidth = w.w * a + 1;
+        c.beginPath(); c.arc(w.x || 0, w.y || 0, w.r, 0, TAU); c.stroke();
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    drawBall(c, b) {
+      const sh = this.cfg.shape, R = this.shapeR(b.r), rot = b.rot || 0;
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = hsla(b.hue, 100, 60, 0.28);
+      c.beginPath(); shapePath(c, sh, b.x, b.y, R + Math.min(R, 26), rot); c.fill();
+      c.globalCompositeOperation = 'source-over';
+      const g = c.createRadialGradient(b.x - R * 0.35, b.y - R * 0.35, R * 0.05, b.x, b.y, R);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(0.35, hsla(b.hue, 100, 76));
+      g.addColorStop(1, hsla(b.hue, 100, 48));
+      c.fillStyle = g;
+      c.beginPath(); shapePath(c, sh, b.x, b.y, R, rot); c.fill();
+    }
+
+    text(c, str, x, y, size, align = 'center', color = '#fff', weight = 850, maxW = 0) {
+      if (size < 2) return;
+      c.font = `${weight} ${size}px ${FONT}`;
+      if (maxW) {
+        const w = c.measureText(str).width;
+        if (w > maxW) { size *= maxW / w; c.font = `${weight} ${size}px ${FONT}`; }
+      }
+      c.textAlign = align; c.textBaseline = 'middle';
+      c.lineJoin = 'round'; c.lineWidth = size * 0.16; c.strokeStyle = 'rgba(0,0,0,.55)';
+      c.strokeText(str, x, y);
+      c.fillStyle = color;
+      c.fillText(str, x, y);
+    }
+
+    // надпись в центре колец (победа / взрыв)
+    drawMsg(c) {
+      const m = this.msg;
+      if (!m) return;
+      const k = Math.min(1, m.t / 0.35);
+      const e = 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); // easeOutBack
+      c.save();
+      c.globalAlpha = Math.min(1, m.t * 4);
+      this.text(c, m.text, 0, 0, 80 * e, 'center', hsla(m.hue ?? 50, 100, 70), 900, 820 * Math.max(e, 0.01));
+      c.restore();
+    }
+
+    // заголовок над кольцами и счётчик под ними; в «широком» окне — в углу
+    hud(c) {
+      const title = this.cfg.title, sub = shapeWords(this.subText(), this.cfg.shape);
+      const top = this.cy - OUTER, below = this.H - this.cy - OUTER;
+      if (top > 230) {
+        this.text(c, title, this.W / 2, top - 120, 50, 'center', '#fff', 900, this.W - 70);
+        if (below > 230) this.text(c, sub, this.W / 2, this.cy + OUTER + 80, 38, 'center', 'rgba(255,255,255,.88)', 800, this.W - 180);
+        else this.text(c, sub, this.W / 2, top - 62, 32, 'center', 'rgba(255,255,255,.8)', 750, this.W - 70);
+      } else {
+        this.text(c, title, 30, 125, 30, 'left', '#fff', 850, 460);
+        this.text(c, sub, 30, 163, 24, 'left', 'rgba(255,255,255,.8)', 700, 460);
+      }
+    }
+  }
+
+  /* ================= шарик(и) в кольцах ================= */
+  class RingSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+
+    reset() {
+      const c = this.cfg, n = c.rings;
+      const sp = n > 1 ? (OUTER - c.inner) / (n - 1) : 0;
+      const T = Math.max(3, Math.min(c.thick, sp * 0.6));
+      const base = rand(0, TAU), dir = Math.random() < 0.5 ? 1 : -1;
+      const hue0 = c.hue0 ?? rand(0, 360);
+      this.rings = [];
+      for (let i = 0; i < n; i++) {
+        const R = c.inner + sp * i;
+        const gmin = 2 * Math.asin(Math.min(1, (c.ballR * 1.7) / R));   // щель всегда шире шарика
+        const gw = Math.max(c.gap, gmin);
+        let w = c.spin * dir;
+        if (c.alternate && i % 2) w = -w;
+        if (c.spinJitter) w *= rand(1 - c.spinJitter, 1 + c.spinJitter);
+        const g = c.spiral != null ? base + i * c.spiral * dir : rand(0, TAU);
+        this.rings.push({ R, T, g, gw, gwe: gw, w, hue: (hue0 + i * c.hueStep) % 360, alive: true, hit: 0 });
+      }
+      this.cur = 0; this.since = 0; this.broken = 0;
+      this.state = 'play'; this.stateT = 0;
+      this.balls = []; this.parts = []; this.waves = []; this.msg = null; this.notes = 0;
+      this.scores = c.ballHues && c.balls > 1 ? c.ballHues.map(() => 0) : null;
+      for (let k = 0; k < c.balls; k++) this.addBall(k, c.balls > 1 ? (k - (c.balls - 1) / 2) * 45 : rand(-8, 8), rand(-8, 8));
+    }
+
+    addBall(k, x = rand(-8, 8), y = rand(-8, 8)) {
+      const c = this.cfg, a = rand(0, TAU), v = rand(c.v0 * 0.6, c.v0);
+      const ring = this.rings[Math.min(this.cur, this.rings.length - 1)];
+      const hue = c.ballHues ? c.ballHues[k % c.ballHues.length] : c.recolor ? ring.hue : rand(0, 360);
+      this.balls.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: c.ballR, hue, id: k, trail: [], rot: rand(0, TAU), spin: rand(-3, 3) });
+    }
+
+    progress() { return this.cur / this.rings.length; }
+
+    subText() {
+      const left = this.rings.length - this.cur;
+      if (this.scores) {
+        return this.scores.map((s, i) => `${colorOf(this.cfg.ballHues[i]).emoji} ${s}`).join(this.scores.length === 2 ? '  :  ' : '   ');
+      }
+      if (this.cfg.spawn) return `Шариков: ${this.balls.length} · колец: ${left}`;
+      return `Осталось колец: ${left}`;
+    }
+
+    step(dt) {
+      const c = this.cfg;
+      this.t += dt;
+      if (this.state === 'win') { this.stateT += dt; if (this.stateT > 3.4) { this.reset(); return; } }
+
+      for (const r of this.rings) if (r.alive) { r.g += r.w * dt; r.hit = Math.max(0, r.hit - dt * 4); }
+
+      // если шарик долго не может выбраться — щель текущего кольца плавно расширяется
+      this.since += dt;
+      const cr = this.rings[this.cur];
+      if (cr) cr.gwe = cr.gw * (1 + clamp((this.since - c.stall) / 8, 0, 1) * 0.9);
+
+      const N = c.substeps || 6, h = dt / N;
+      for (let s = 0; s < N; s++) {
+        const n = this.balls.length;
+        for (let i = 0; i < n; i++) {
+          const b = this.balls[i];
+          b.vy += c.g * h;
+          b.x += b.vx * h; b.y += b.vy * h;
+          this.collide(b);
+        }
+        if (c.collide) this.collideBalls();
+      }
+
+      for (const b of this.balls) {
+        b.rot += b.spin * dt;
+        b.trail.push(b.x, b.y);
+        if (b.trail.length > c.trail * 2) b.trail.splice(0, 2);
+      }
+      const lim = this.H - this.cy + 120, side = this.W / 2 + 150;
+      this.balls = this.balls.filter((b) => b.y < lim && Math.abs(b.x) < side);
+
+      if (this.state === 'play') {
+        if (this.cur >= this.rings.length) this.win();
+        else if (!this.balls.length) this.addBall(0);
+      }
+      this.updateFx(dt);
+    }
+
+    // все шарики всегда внутри самого маленького целого кольца — проверяем только его
+    collide(b) {
+      const r = this.rings[this.cur];
+      if (!r) return;
+      const d = Math.hypot(b.x, b.y) || 1e-6;
+      const Ri = r.R - r.T / 2, Ro = r.R + r.T / 2;
+      if (d + b.r <= Ri) return;                         // не касается
+      if (d >= Ro) { this.breakRing(b); return; }        // центр шарика уже снаружи — вырвался!
+      const half = r.gwe / 2;
+      const ba = Math.asin(Math.min(1, b.r / d));
+      if (Math.abs(wrap(Math.atan2(b.y, b.x) - r.g)) + ba * 0.85 < half) return; // летит в щель
+      const nx = b.x / d, ny = b.y / d;
+      if (d < r.R) {
+        const tgt = Ri - b.r;
+        b.x = nx * tgt; b.y = ny * tgt;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn > 0) {
+          b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
+          // кольцо чуть «закручивает» шарик
+          const tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty, surf = r.w * Ri;
+          b.vx += tx * (surf - vt) * 0.06; b.vy += ty * (surf - vt) * 0.06;
+          this.kick(b);
+          this.twist(b);
+          r.hit = 1;
+          if (vn > 350) this.spark(nx * Ri, ny * Ri, r.hue, 3, 260, 0.4, 3.5);
+          sound().bounce(this.notes++, clamp(vn / 1400, 0.3, 1.2), this.cfg.noteGap || 0.05);
+        }
+      } else {
+        this.breakRing(b); // проскочил дальше середины, пока щель уезжала
+      }
+    }
+
+    breakRing(b) {
+      const r = this.rings[this.cur];
+      if (!r || !r.alive) return;
+      const c = this.cfg;
+      r.alive = false;
+      this.cur++; this.broken++; this.since = 0;
+      const hue = this.scores ? b.hue : r.hue;
+
+      // осколки по всей дуге
+      const n = Math.min(120, 26 + Math.round(r.R * 0.22));
+      for (let i = 0; i < n; i++) {
+        const a = r.g + r.gwe / 2 + Math.random() * (TAU - r.gwe);
+        const ca = Math.cos(a), sa = Math.sin(a), out = rand(80, 460), tan = r.w * r.R * rand(0.6, 1.1);
+        this.parts.push({ kind: 'shard', x: ca * r.R, y: sa * r.R, vx: ca * out - sa * tan, vy: sa * out + ca * tan,
+          life: rand(0.5, 1.3), max: 1.3, hue: hue + rand(-15, 15), size: r.T * rand(0.4, 0.75),
+          len: rand(4, 13), rot: a + Math.PI / 2, vr: rand(-12, 12), grav: 1 });
+      }
+      this.waves.push({ r: r.R, vr: 520, life: 0.55, max: 0.55, hue, w: r.T + 8 });
+      this.shake = Math.min(16, this.shake + 7);
+      this.flash = Math.min(0.22, this.flash + 0.08);
+      if (this.scores) this.scores[b.id]++;
+      if (c.recolor && !c.ballHues) b.hue = r.hue;
+      sound().shatter(this.broken);
+      if (c.spawn) for (let k = 0; k < c.spawn && this.balls.length < c.maxBalls; k++) this.addBall(this.balls.length);
+    }
+
+    collideBalls() {
+      const B = this.balls, n = B.length;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r, d2 = dx * dx + dy * dy;
+          if (d2 >= m * m || d2 === 0) continue;
+          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, o = (m - d) / 2;
+          a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+          const dv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (dv < 0) { a.vx += dv * nx; a.vy += dv * ny; b.vx -= dv * nx; b.vy -= dv * ny; }
+        }
+      }
+    }
+
+    win() {
+      const c = this.cfg;
+      this.state = 'win'; this.stateT = 0;
+      let text = c.winText, hue = 50;
+      if (this.scores) {
+        const max = Math.max(...this.scores);
+        const top = this.scores.map((s, i) => (s === max ? i : -1)).filter((i) => i >= 0);
+        if (top.length > 1) { text = 'НИЧЬЯ!'; hue = 50; }
+        else { hue = c.ballHues[top[0]]; text = `${colorOf(hue).name} ПОБЕДИЛ!`; }
+      }
+      this.msg = { text, t: 0, hue };
+      for (let i = 0; i < 140; i++) {
+        const a = rand(0, TAU), v = rand(250, 1100);
+        this.parts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, life: rand(0.8, 1.8), max: 1.8,
+          hue: rand(0, 360), size: rand(4, 9), grav: 0.8 });
+      }
+      this.flash = 0.35; this.shake = 14;
+      sound().win();
+    }
+
+    render(c) {
+      const cur = this.cur;
+      c.lineCap = 'round';
+      c.globalCompositeOperation = 'lighter';
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i];
+        if (!r.alive) continue;
+        const half = r.gwe / 2, cap = r.T / 2 / r.R;
+        const a0 = r.g + half + cap, a1 = r.g - half - cap + TAU;
+        if (a1 <= a0) continue;
+        const alpha = Math.max(0.35, 1 - (i - cur) * 0.045);
+        c.beginPath(); c.arc(0, 0, r.R, a0, a1);
+        c.strokeStyle = hsla(r.hue, 100, 55, 0.15 * alpha + r.hit * 0.25);
+        c.lineWidth = r.T + 12 + r.hit * 10;
+        c.stroke();
+        c.strokeStyle = hsla(r.hue, 95, 58 + r.hit * 28, alpha);
+        c.lineWidth = r.T;
+        c.stroke();
+      }
+      // хвосты
+      const sh = this.cfg.shape;
+      for (const b of this.balls) {
+        const t = b.trail, n = t.length / 2, R = this.shapeR(b.r);
+        for (let k = 0; k < n; k++) {
+          const f = (k + 1) / n;
+          c.fillStyle = hsla(b.hue, 100, 60, f * 0.22);
+          c.beginPath(); shapePath(c, sh, t[2 * k], t[2 * k + 1], R * (0.35 + 0.65 * f), b.rot); c.fill();
+        }
+      }
+      c.globalCompositeOperation = 'source-over';
+      for (const b of this.balls) this.drawBall(c, b);
+    }
+  }
+
+  /* ================= шарик растёт от каждого удара ================= */
+  class GrowSim extends Sim {
+    constructor(canvas, cfg) {
+      super(canvas, cfg);
+      this.layer = document.createElement('canvas');   // сюда «штампуются» следы — получается узор
+      this.lctx = this.layer.getContext('2d');
+      this.fitLayer();
+      this.reset();
+    }
+    onCanvasResize() { if (this.layer) this.fitLayer(); }
+    fitLayer() { this.layer.width = this.canvas.width; this.layer.height = this.canvas.height; }
+    release() { super.release(); if (this.layer) { this.layer.width = 1; this.layer.height = 1; } }
+
+    reset() {
+      const c = this.cfg, a = rand(0, TAU);
+      this.R = OUTER - 10; this.rot = rand(0, TAU);
+      this.ball = { x: rand(-80, 80), y: rand(-160, -60), vx: Math.cos(a) * c.v0, vy: Math.sin(a) * c.v0, r: c.r0, hue: c.hue0 ?? rand(0, 360), trail: [], rot: rand(0, TAU), spin: rand(-2, 2) };
+      this.bounces = 0; this.state = 'play'; this.stateT = 0; this.ringHit = 0;
+      this.parts = []; this.waves = []; this.msg = null; this.notes = 0;
+      this.lctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.lctx.clearRect(0, 0, this.layer.width, this.layer.height);
+    }
+
+    progress() {
+      const c = this.cfg;
+      return clamp((this.ball.r - c.r0) / (this.R * c.popAt - c.r0), 0, 1);
+    }
+    subText() { return `Ударов: ${this.bounces}`; }
+
+    step(dt) {
+      const c = this.cfg;
+      this.t += dt; this.rot += dt * 0.9;
+      this.ringHit = Math.max(0, this.ringHit - dt * 4);
+      if (this.state === 'pop') {
+        this.stateT += dt;
+        if (this.stateT > 2.6) this.reset();
+        this.updateFx(dt);
+        return;
+      }
+      const b = this.ball, N = 8, h = dt / N, sides = SIDES[c.shape];
+      b.spin *= Math.exp(-0.25 * dt);
+      for (let s = 0; s < N && this.state === 'play'; s++) {
+        b.vy += c.g * h;
+        b.x += b.vx * h; b.y += b.vy * h; b.rot += b.spin * h;
+        if (sides) { this.polyHit(b, sides); continue; }
+        const d = Math.hypot(b.x, b.y) || 1e-6;
+        if (d + b.r > this.R) {
+          const nx = b.x / d, ny = b.y / d, tgt = Math.max(0, this.R - b.r);
+          b.x = nx * tgt; b.y = ny * tgt;
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn > 0) {
+            b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
+            this.kick(b);
+            this.hit(b, nx, ny, vn);
+          }
+        }
+      }
+      b.trail.push(b.x, b.y, b.r);
+      if (b.trail.length > c.trail * 3) b.trail.splice(0, 3);
+      this.updateFx(dt);
+    }
+
+    // кубик/треугольник: о стенку бьётся самая дальняя вершина — фигура отскакивает и закручивается
+    polyHit(b, n) {
+      let worst = 0, wa = 0;
+      for (let k = 0; k < n; k++) {
+        const a = b.rot + (k * TAU) / n, over = Math.hypot(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r) - this.R;
+        if (over > worst) { worst = over; wa = a; }
+      }
+      if (worst <= 0) return;
+      const rx = Math.cos(wa) * b.r, ry = Math.sin(wa) * b.r, d = Math.hypot(b.x + rx, b.y + ry);
+      const nx = (b.x + rx) / d, ny = (b.y + ry) / d;
+      b.x -= nx * worst; b.y -= ny * worst;
+      const vn = (b.vx - b.spin * ry) * nx + (b.vy + b.spin * rx) * ny;
+      if (vn <= 0) return;
+      const rn = rx * ny - ry * nx, I = 0.35 * b.r * b.r, j = (2 * vn) / (1 + (rn * rn) / I);
+      b.vx -= j * nx; b.vy -= j * ny;
+      b.spin = clamp(b.spin - (j * rn) / I, -16, 16);
+      this.kick(b);
+      this.hit(b, nx, ny, vn);
+    }
+
+    hit(b, nx, ny, vn) {
+      const c = this.cfg, l = this.lctx, s = this.scale;
+      this.bounces++;
+      l.setTransform(s, 0, 0, s, this.cx * s, this.cy * s);
+      l.strokeStyle = hsla(b.hue, 100, 62, 0.55);
+      l.lineWidth = 2.5;
+      l.beginPath(); shapePath(l, c.shape, b.x, b.y, b.r, b.rot); l.stroke();
+      b.r = Math.min(this.R, b.r * c.grow + c.growAdd);
+      b.hue = (b.hue + c.hueStep) % 360;
+      this.ringHit = 1;
+      this.spark(nx * this.R, ny * this.R, b.hue, 6, 380, 0.5, 4);
+      sound().bounce(this.notes++, clamp(vn / 1400, 0.3, 1.2), c.noteGap || 0.05);
+      if (b.r >= this.R * c.popAt) this.pop();
+    }
+
+    pop() {
+      const b = this.ball;
+      this.state = 'pop'; this.stateT = 0;
+      for (let i = 0; i < 240; i++) {
+        const a = rand(0, TAU), rr = rand(0, b.r), v = rand(200, 1200);
+        this.parts.push({ x: b.x + Math.cos(a) * rr, y: b.y + Math.sin(a) * rr, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          life: rand(0.6, 1.6), max: 1.6, hue: b.hue + rand(-40, 40), size: rand(3, 9), grav: 0.7 });
+      }
+      this.waves.push({ x: b.x, y: b.y, r: b.r * 0.6, vr: 900, life: 0.7, max: 0.7, hue: b.hue, w: 18 });
+      this.shake = 28; this.flash = 0.55;
+      this.msg = { text: this.cfg.winText, t: 0, hue: b.hue };
+      sound().pop();
+    }
+
+    render(c) {
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.layer, 0, 0); c.restore();
+      const R = this.R + 6, b = this.ball;
+      let st = '#fff';
+      if (c.createConicGradient) {
+        st = c.createConicGradient(this.rot, 0, 0);
+        const mono = !this.cfg.hueStep; // один цвет — обод в тон, без радуги
+        for (let k = 0; k <= 6; k++) {
+          const h = mono ? b.hue + Math.sin((k / 6) * TAU) * 22 : b.hue + k * 60;
+          st.addColorStop(k / 6, hsla(h, 100, mono ? 55 + (k % 2) * 15 : 62));
+        }
+      }
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = st;
+      c.globalAlpha = 0.22 + this.ringHit * 0.25;
+      c.lineWidth = 30 + this.ringHit * 14;
+      c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+      c.globalAlpha = 1;
+      c.lineWidth = 10;
+      c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+      c.globalCompositeOperation = 'source-over';
+      if (this.state !== 'play') return;
+
+      const t = b.trail, n = t.length / 3;
+      c.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < n; k++) {
+        const f = (k + 1) / n;
+        c.fillStyle = hsla(b.hue, 100, 60, f * 0.12);
+        c.beginPath(); shapePath(c, this.cfg.shape, t[3 * k], t[3 * k + 1], t[3 * k + 2] * (0.5 + 0.5 * f), b.rot); c.fill();
+      }
+      c.globalCompositeOperation = 'source-over';
+      this.drawBall(c, b);
+      if (b.r > 70) this.text(c, Math.round(this.progress() * 100) + '%', b.x, b.y, b.r * 0.42, 'center', '#fff', 900);
+    }
+  }
+
+  /* ================= шарики по очереди: каждый замерзает через N секунд ================= */
+  class FreezeSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+
+    reset() {
+      const c = this.cfg, R = OUTER - 12;
+      const gmin = 2 * Math.asin(Math.min(1, (c.ballR * 1.8) / R));   // щель всегда шире шарика
+      const gw = Math.max(c.gap, gmin);
+      this.ring = { R, T: c.thick, g: rand(0, TAU), gmin, gw, gwe: gmin, gt: gmin, w: c.spin * (Math.random() < 0.5 ? 1 : -1), hit: 0, alive: true };
+      this.hue = c.hue0 ?? rand(0, 360);
+      this.frozen = []; this.ball = null; this.n = 0; this.winner = 0; this.sinceWall = 0;
+      this.state = 'play'; this.stateT = 0; this.spawnT = 0.4; this.spawnPulse = 0; this.lastNote = 0;
+      this.parts = []; this.waves = []; this.msg = null; this.notes = 0;
+    }
+
+    progress() {
+      if (this.state === 'win') return 1;
+      return this.ball ? clamp(this.ball.age / this.cfg.life, 0, 1) : 0;
+    }
+    subText() {
+      if (this.state === 'win') return `Выбрался шарик №${this.winner}! 🎉`;
+      const left = this.ball ? Math.max(0, this.cfg.life - this.ball.age) : this.cfg.life;
+      return `Шарик №${Math.max(1, this.n)}   ⏱ ${left.toFixed(1).replace('.', ',')}`;
+    }
+
+    // новый шарик — всегда из центра
+    spawn() {
+      const c = this.cfg;
+      // если на месте появления застыл шарик — разбиваем его, чтобы освободить проход
+      for (let i = this.frozen.length - 1; i >= 0; i--) {
+        const f = this.frozen[i];
+        if (Math.hypot(f.x, f.y) < f.r + c.ballR + 3) { this.burst(f); this.frozen.splice(i, 1); }
+      }
+      this.n++;
+      const a = rand(0, TAU), v = rand(c.v0 * 0.7, c.v0);
+      const hue = c.hueStep ? (this.hue + this.n * c.hueStep) % 360 : this.hue + rand(-12, 12);
+      this.ball = { x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: c.ballR, hue, age: 0, trail: [], rot: rand(0, TAU), spin: rand(-3, 3) };
+      this.spawnPulse = 1;
+      this.waves.push({ x: 0, y: 0, r: c.ballR, vr: 240, life: 0.35, max: 0.35, hue, w: 6 });
+      // щель открывается с каждым шариком; после многих попыток — ещё шире, чтобы раунд не тянулся вечно
+      const r = this.ring, k = clamp((this.n - 1) / c.openOver, 0, 1);
+      r.gt = (r.gmin + (r.gw - r.gmin) * k) * (1 + clamp((this.n - c.widenAfter) / 30, 0, 1) * 1.5);
+    }
+
+    step(dt) {
+      const c = this.cfg, r = this.ring;
+      this.t += dt;
+      this.spawnPulse = Math.max(0, this.spawnPulse - dt * 2.2);
+      r.hit = Math.max(0, r.hit - dt * 4);
+      for (const f of this.frozen) f.hit = Math.max(0, f.hit - dt * 3);
+      if (r.alive) { r.g += r.w * dt; r.gwe += (r.gt - r.gwe) * Math.min(1, dt * 3); }
+      if (this.state === 'win') {
+        this.stateT += dt;
+        this.cascade();
+        if (this.stateT > 3.8) { this.reset(); return; }
+      } else if (!this.ball) {
+        this.spawnT -= dt;
+        if (this.spawnT <= 0) this.spawn();
+      }
+
+      const b = this.ball;
+      if (b) {
+        const N = 8, h = dt / N;
+        for (let s = 0; s < N; s++) {
+          b.vy += c.g * h;
+          b.x += b.vx * h; b.y += b.vy * h;
+          this.hitFrozen(b);
+          if (r.alive) this.hitRing(b);
+        }
+        b.rot += b.spin * dt;
+        b.trail.push(b.x, b.y);
+        if (b.trail.length > 36) b.trail.splice(0, 2);
+        if (this.state === 'play') {
+          b.age += dt;
+          this.sinceWall += dt;
+          if (b.age >= c.life) this.freeze();
+        } else if (b.y > this.H - this.cy + 150 || Math.abs(b.x) > this.W / 2 + 150) this.ball = null; // улетел за экран
+      }
+      this.updateFx(dt);
+    }
+
+    // замёрзшие шарики — неподвижные препятствия.
+    // Если два шарика подряд не добрались до кольца (заперты льдом) — лёд трескается от ударов.
+    hitFrozen(b) {
+      const brittle = this.state === 'play' && this.sinceWall > this.cfg.life * 2 + 0.8;
+      for (const f of this.frozen) {
+        const dx = b.x - f.x, dy = b.y - f.y, m = b.r + f.r, d2 = dx * dx + dy * dy;
+        if (d2 >= m * m) continue;
+        const d = Math.sqrt(d2);
+        const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1;
+        b.x = f.x + nx * m; b.y = f.y + ny * m;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
+          this.kick(b);
+          this.twist(b);
+          f.hit = 1;
+          if (brittle) { f.dead = true; this.burst(f); continue; }
+          if (-vn > 300) this.spark(f.x + nx * f.r, f.y + ny * f.r, 195, 3, 220, 0.35, 3);
+          sound().bounce(this.notes++, clamp(-vn / 1400, 0.3, 1.1), 0.06);
+        }
+      }
+      if (brittle && this.frozen.some((f) => f.dead)) this.frozen = this.frozen.filter((f) => !f.dead);
+    }
+
+    hitRing(b) {
+      const r = this.ring, d = Math.hypot(b.x, b.y) || 1e-6;
+      const Ri = r.R - r.T / 2, Ro = r.R + r.T / 2;
+      if (d + b.r <= Ri) return;
+      if (d >= Ro) { this.escape(b); return; }
+      const ba = Math.asin(Math.min(1, b.r / d));
+      if (Math.abs(wrap(Math.atan2(b.y, b.x) - r.g)) + ba * 0.85 < r.gwe / 2) return; // летит в щель
+      const nx = b.x / d, ny = b.y / d;
+      if (d >= r.R) { this.escape(b); return; }
+      b.x = nx * (Ri - b.r); b.y = ny * (Ri - b.r);
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn > 0) {
+        b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
+        const tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty, surf = r.w * Ri;
+        b.vx += tx * (surf - vt) * 0.06; b.vy += ty * (surf - vt) * 0.06;
+        this.kick(b);
+        this.twist(b);
+        r.hit = 1;
+        if (vn > 350) this.spark(nx * Ri, ny * Ri, b.hue, 3, 260, 0.4, 3.5);
+        sound().bounce(this.notes++, clamp(vn / 1400, 0.3, 1.2), 0.06);
+      }
+      this.sinceWall = 0;
+    }
+
+    freeze() {
+      const b = this.ball, c = this.cfg;
+      const f = { x: b.x, y: b.y, r: b.r, hue: b.hue, hit: 1, n: this.n, rot: b.rot };
+      this.frozen.push(f);
+      this.ball = null;
+      this.spawnT = 0.35;
+      for (let i = 0; i < 16; i++) {
+        const a = rand(0, TAU), v = rand(60, 300);
+        this.parts.push({ x: f.x + Math.cos(a) * f.r, y: f.y + Math.sin(a) * f.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          life: rand(0.3, 0.7), max: 0.7, hue: 195, size: rand(1.5, 3.5), grav: 0.15 });
+      }
+      this.waves.push({ x: f.x, y: f.y, r: f.r, vr: 150, life: 0.4, max: 0.4, hue: 195, w: 5 });
+      sound().freeze(this.n);
+      if (this.frozen.length > c.maxFrozen) this.burst(this.frozen.shift());
+    }
+
+    // замёрзший шарик разлетается на льдинки
+    burst(f, quiet) {
+      for (let i = 0; i < 12; i++) {
+        const a = rand(0, TAU), v = rand(120, 520);
+        this.parts.push({ kind: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120,
+          life: rand(0.4, 1), max: 1, hue: f.hue, size: rand(2, 4), len: rand(3, 8), rot: a, vr: rand(-10, 10), grav: 1 });
+      }
+      if (!quiet) sound().shatter(f.n);
+    }
+
+    escape(b) {
+      if (this.state !== 'play') return;
+      const r = this.ring;
+      r.alive = false;
+      this.state = 'win'; this.stateT = 0; this.winner = this.n;
+      const n = 110;
+      for (let i = 0; i < n; i++) {
+        const a = r.g + r.gwe / 2 + Math.random() * (TAU - r.gwe);
+        const ca = Math.cos(a), sa = Math.sin(a), out = rand(80, 460), tan = r.w * r.R * rand(0.6, 1.1);
+        this.parts.push({ kind: 'shard', x: ca * r.R, y: sa * r.R, vx: ca * out - sa * tan, vy: sa * out + ca * tan,
+          life: rand(0.5, 1.3), max: 1.3, hue: b.hue + rand(-25, 25), size: r.T * rand(0.4, 0.75),
+          len: rand(4, 13), rot: a + Math.PI / 2, vr: rand(-12, 12), grav: 1 });
+      }
+      this.waves.push({ r: r.R, vr: 520, life: 0.55, max: 0.55, hue: b.hue, w: r.T + 8 });
+      this.shake = 16; this.flash = 0.35;
+      this.msg = { text: this.cfg.winText, t: 0, hue: b.hue };
+      // замёрзшие разбиваются волной от места побега
+      for (const f of this.frozen) f.burstAt = 0.3 + Math.hypot(f.x - b.x, f.y - b.y) / 650;
+      sound().shatter(5);
+      sound().win();
+    }
+
+    cascade() {
+      if (!this.frozen.length) return;
+      this.frozen = this.frozen.filter((f) => {
+        if (this.stateT < f.burstAt) return true;
+        this.burst(f, true);
+        if (this.t - this.lastNote > 0.06) { this.lastNote = this.t; sound().bounce(this.notes++, 0.7, 0.05); }
+        return false;
+      });
+    }
+
+    render(c) {
+      const r = this.ring, b = this.ball, cf = this.cfg;
+      c.lineCap = 'round';
+      // место появления — крутящийся пунктирный круг
+      c.globalCompositeOperation = 'lighter';
+      c.save();
+      c.setLineDash([7, 9]); c.lineDashOffset = -this.t * 24;
+      c.strokeStyle = hsla(b ? b.hue : this.hue, 100, 72, 0.22 + this.spawnPulse * 0.5);
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(0, 0, cf.ballR + 9 + this.spawnPulse * 12, 0, TAU); c.stroke();
+      c.restore();
+
+      // кольцо с щелью, цвета крутятся вместе с ним
+      if (r.alive) {
+        const half = r.gwe / 2, cap = r.T / 2 / r.R, a0 = r.g + half + cap, a1 = r.g - half - cap + TAU;
+        let st = hsla(this.hue, 95, 60);
+        if (c.createConicGradient) {
+          st = c.createConicGradient(r.g, 0, 0);
+          for (let k = 0; k <= 6; k++) {
+            const h = cf.hueStep ? this.hue + k * 60 : this.hue + Math.sin((k / 6) * TAU) * 22;
+            st.addColorStop(k / 6, hsla(h, 100, cf.hueStep ? 60 : 55 + (k % 2) * 15));
+          }
+        }
+        c.strokeStyle = st;
+        c.globalAlpha = 0.2 + r.hit * 0.25;
+        c.lineWidth = r.T + 16 + r.hit * 10;
+        c.beginPath(); c.arc(0, 0, r.R, a0, a1); c.stroke();
+        c.globalAlpha = 1;
+        c.lineWidth = r.T;
+        c.stroke();
+      }
+      c.globalCompositeOperation = 'source-over';
+
+      for (const f of this.frozen) this.drawIce(c, f);
+
+      if (!b) return;
+      c.globalCompositeOperation = 'lighter';
+      const t = b.trail, n = t.length / 2, BR = this.shapeR(b.r);
+      for (let k = 0; k < n; k++) {
+        const fk = (k + 1) / n;
+        c.fillStyle = hsla(b.hue, 100, 60, fk * 0.22);
+        c.beginPath(); shapePath(c, cf.shape, t[2 * k], t[2 * k + 1], BR * (0.35 + 0.65 * fk), b.rot); c.fill();
+      }
+      c.globalCompositeOperation = 'source-over';
+      this.drawBall(c, b);
+      if (this.state !== 'play') return;
+      // в последнюю секунду шарик покрывается инеем
+      const ice = clamp(b.age - (cf.life - 1), 0, 1);
+      if (ice > 0) {
+        c.fillStyle = `rgba(200,240,255,${(ice * 0.55).toFixed(3)})`;
+        c.beginPath(); shapePath(c, cf.shape, b.x, b.y, BR, b.rot); c.fill();
+      }
+      // таймер вокруг шарика
+      const k = 1 - b.age / cf.life;
+      c.strokeStyle = ice > 0 ? 'rgba(150,225,255,.95)' : 'rgba(255,255,255,.85)';
+      c.lineWidth = 3.5;
+      c.beginPath(); c.arc(b.x, b.y, BR + 7, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke();
+    }
+
+    drawIce(c, f) {
+      const sh = this.cfg.shape, R = this.shapeR(f.r);
+      if (f.hit > 0) {
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = hsla(195, 100, 70, f.hit * 0.35);
+        c.beginPath(); shapePath(c, sh, f.x, f.y, R + 7, f.rot); c.fill();
+        c.globalCompositeOperation = 'source-over';
+      }
+      const g = c.createRadialGradient(f.x - R * 0.35, f.y - R * 0.4, R * 0.1, f.x, f.y, R);
+      g.addColorStop(0, hsla(f.hue, 50, 94));
+      g.addColorStop(0.55, hsla(f.hue, 55, 72));
+      g.addColorStop(1, hsla(f.hue, 60, 46));
+      c.fillStyle = g;
+      c.beginPath(); shapePath(c, sh, f.x, f.y, R, f.rot); c.fill();
+      c.strokeStyle = `rgba(215,245,255,${(0.6 + f.hit * 0.4).toFixed(2)})`;
+      c.lineWidth = 2 + f.hit * 2;
+      c.stroke();
+      // снежинка внутри — сразу видно, что шарик замёрз
+      const k = f.r * 0.5;
+      c.strokeStyle = 'rgba(255,255,255,.7)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = f.rot + (i * Math.PI) / 3, ca = Math.cos(a) * k, sa = Math.sin(a) * k;
+        c.moveTo(f.x - ca, f.y - sa); c.lineTo(f.x + ca, f.y + sa);
+      }
+      c.stroke();
+    }
+  }
+
+  /* ================= фракталы: из одной фигуры постепенно вырастает узор ================= */
+  const FRACTALS = {
+    tree: { title: 'Дерево растёт 🌳', caption: 'Каждая ветка делится на две — и так снова и снова', levels: 10, dur: 0.9,
+      count: (L) => `Веток: ${2 ** (L + 1) - 1}` },
+    dragon: { title: 'Кривая дракона 🐉', caption: 'Линия складывается пополам — и вырастает дракон', levels: 12, dur: 1.05,
+      count: (L) => `Отрезков: ${2 ** L}` },
+    koch: { title: 'Снежинка Коха ❄️', caption: 'Из простого треугольника — бесконечно колючая снежинка', levels: 5, dur: 1.7,
+      count: (L) => `Сторон: ${3 * 4 ** L}` },
+    sierpinski: { title: 'Треугольник Серпинского 🔺', caption: 'Каждый треугольник делится на три поменьше', levels: 7, dur: 1.25,
+      count: (L) => `Треугольников: ${3 ** L}` },
+    pythagoras: { title: 'Дерево Пифагора 🟩', caption: 'На каждом квадрате вырастают два новых', levels: 10, dur: 1.0,
+      count: (L) => `Квадратов: ${2 ** (L + 1) - 1}` },
+    circles: { title: 'Круги из кругов ⭕', caption: 'На краю каждого круга вырастают круги вдвое меньше', levels: 6, dur: 1.15,
+      count: (L) => `Кругов: ${1 + 2 * (3 ** L - 1)}` },
+    carpet: { title: 'Ковёр Серпинского 🟪', caption: 'Из каждого квадрата вырезается середина — и так снова и снова', levels: 4, dur: 1.5,
+      count: (L) => `Дырок: ${(8 ** L - 1) / 7}` },
+    htree: { title: 'H-дерево ✳️', caption: 'На концах каждой линии вырастают новые — и заполняют всё', levels: 10, dur: 0.8,
+      count: (L) => `Линий: ${2 ** (L + 1) - 1}` },
+    levy: { title: 'Кривая Леви 🌀', caption: 'Каждый отрезок сгибается уголком — и получается узор', levels: 12, dur: 0.95,
+      count: (L) => `Отрезков: ${2 ** L}` },
+    vicsek: { title: 'Снежинка-крестик ➕', caption: 'Квадрат становится крестиком из пяти квадратов — и так снова', levels: 5, dur: 1.3,
+      count: (L) => `Квадратов: ${5 ** L}` },
+    hilbert: { title: 'Кривая Гильберта 〰️', caption: 'Одна-единственная линия, которая заполняет весь квадрат', levels: 5, dur: 1.8,
+      count: (L) => `Поворотов: ${4 ** (L + 1) - 1}` },
+  };
+  const FRACTAL_KINDS = Object.keys(FRACTALS);
+  const easeIO = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  const easeBack = (p) => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+
+  class FractalSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+
+    reset() {
+      const c = this.cfg;
+      this.F = FRACTALS[c.kind] || FRACTALS.tree;
+      this.L = 0; this.p = 0; this.state = 'intro'; this.stateT = 0;
+      this.hue = c.hue0 ?? rand(0, 360); this.rot = 0; this.cam = null;
+      this.parts = []; this.waves = []; this.msg = null; this.notes = 0;
+      if (c.kind === 'koch') this.prepKoch();
+      if (c.kind === 'dragon') this.prepDragon();
+      if (c.kind === 'levy') this.prepLevy();
+      if (c.kind === 'hilbert') this.prepHilbert();
+      this.introSound = true;
+    }
+
+    progress() {
+      if (this.state === 'intro') return 0;
+      if (this.state === 'grow') return (this.L + this.p) / this.F.levels;
+      return 1;
+    }
+    subText() {
+      const n = this.F.count(this.L);
+      return this.state === 'hold' || this.state === 'fade' ? `${n} ✨` : `Шаг ${this.L} из ${this.F.levels} · ${n}`;
+    }
+
+    step(dt) {
+      const F = this.F, sp = this.cfg.speed || 1;
+      this.t += dt;
+      this.rot += dt * 0.12 * sp;
+      this.stateT += dt;
+      if (this.introSound) { this.introSound = false; sound().chime(0); }
+      if (this.state === 'intro') {
+        if (this.stateT > 0.8) { this.state = 'grow'; this.stateT = 0; this.p = 0; }
+      } else if (this.state === 'grow') {
+        this.p += (dt * sp) / F.dur;
+        if (this.p >= 1) {
+          this.L++; this.p = 0;
+          if (this.L >= F.levels) {
+            this.state = 'hold'; this.stateT = 0;
+            this.flash = 0.18;
+            for (let i = 0; i < 90; i++) {
+              const a = rand(0, TAU), v = rand(200, 800);
+              this.parts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 150, life: rand(0.7, 1.5), max: 1.5,
+                hue: this.hue + rand(-60, 60), size: rand(3, 7), grav: 0.6 });
+            }
+            sound().win();
+          } else sound().chime(this.L);
+        }
+      } else if (this.state === 'hold') {
+        if (this.stateT > 3.2) { this.state = 'fade'; this.stateT = 0; }
+      } else if (this.stateT > 0.9) { this.reset(); return; }
+      this.updateFx(dt);
+    }
+
+    // цвет по глубине: радуга или оттенки одного цвета
+    col(d, a = 1, light = 0) {
+      const c = this.cfg;
+      return c.rainbow ? hsla(this.hue + d * 24, 100, 62 + light, a) : hsla(this.hue + Math.sin(d) * 10, 95, 48 + d * 3 + light, a);
+    }
+
+    render(c) {
+      const e = this.state === 'grow' ? easeIO(this.p) : 1;
+      c.save();
+      if (this.state === 'intro') { const k = easeBack(Math.min(1, this.stateT / 0.7)); c.scale(k, k); }
+      if (this.state === 'fade') c.globalAlpha = Math.max(0, 1 - this.stateT / 0.9);
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      const kind = this.cfg.kind;
+      if (kind === 'tree') this.drawTree(c, e);
+      else if (kind === 'pythagoras') this.drawPyth(c, e);
+      else if (kind === 'koch') this.drawKoch(c, e);
+      else if (kind === 'sierpinski') this.drawSier(c, e);
+      else if (kind === 'carpet') this.drawCarpet(c, e);
+      else if (kind === 'vicsek') this.drawVicsek(c, e);
+      else if (kind === 'htree') this.drawHTree(c, e);
+      else if (kind === 'circles') this.drawCircles(c, e);
+      else if (kind === 'levy') this.drawLevy(c, e);
+      else if (kind === 'hilbert') this.drawHilbert(c, e);
+      else this.drawDragon(c, e);
+      c.restore();
+    }
+
+    /* --- дерево: ветка делится на две --- */
+    drawTree(c, e) {
+      const grow = this.state === 'grow', maxD = grow ? this.L + 1 : this.L, last = this.F.levels;
+      const paths = Array.from({ length: maxD + 1 }, () => new Path2D()), leaves = new Path2D();
+      const spread = 0.4 + Math.sin(this.t * 0.8) * 0.05;
+      let leafR = 0;
+      const rec = (x, y, a, len, d) => {
+        const k = grow && d === maxD ? e : 1;
+        const x2 = x + Math.cos(a) * len * k, y2 = y + Math.sin(a) * len * k;
+        paths[d].moveTo(x, y); paths[d].lineTo(x2, y2);
+        if (d === last) { leafR = 5 * k; leaves.moveTo(x2 + leafR, y2); leaves.arc(x2, y2, leafR, 0, TAU); }
+        if (d < maxD) {
+          const sw = Math.sin(this.t * 1.3 + d * 0.7) * 0.05;
+          rec(x2, y2, a - spread + sw, len * 0.73, d + 1);
+          rec(x2, y2, a + spread + sw, len * 0.73, d + 1);
+        }
+      };
+      rec(0, 430, -Math.PI / 2, 205, 0);
+      c.globalCompositeOperation = 'lighter';
+      for (let d = 0; d <= maxD; d++) {
+        const w = Math.max(1.3, 15 * Math.pow(0.7, d));
+        c.strokeStyle = this.col(d, 0.16); c.lineWidth = w + 8; c.stroke(paths[d]);
+        c.strokeStyle = this.col(d, 0.95); c.lineWidth = w; c.stroke(paths[d]);
+      }
+      if (leafR > 0.3) {
+        c.fillStyle = hsla(this.hue + 150, 100, 72, 0.9); c.fill(leaves);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- дерево Пифагора: на квадрате вырастают два квадрата --- */
+    drawPyth(c, e) {
+      const grow = this.state === 'grow', maxD = grow ? this.L + 1 : this.L;
+      const paths = Array.from({ length: maxD + 1 }, () => new Path2D());
+      const al = Math.PI / 4 + Math.sin(this.t * 0.6) * 0.13, ca = Math.cos(al), cs = Math.cos(-al), sn = Math.sin(-al);
+      const rec = (px, py, qx, qy, d) => {
+        const k = grow && d === maxD ? e : 1, dx = qx - px, dy = qy - py;
+        const ux = dy * k, uy = -dx * k;               // «вверх» от основания
+        const ax = px + ux, ay = py + uy, bx = qx + ux, by = qy + uy;
+        const P = paths[d];
+        P.moveTo(px, py); P.lineTo(qx, qy); P.lineTo(bx, by); P.lineTo(ax, ay); P.closePath();
+        if (d < maxD) {
+          const vx = bx - ax, vy = by - ay;
+          const tx = ax + ca * (vx * cs - vy * sn), ty = ay + ca * (vx * sn + vy * cs); // вершина прямоугольного треугольника
+          rec(ax, ay, tx, ty, d + 1);
+          rec(tx, ty, bx, by, d + 1);
+        }
+      };
+      rec(-70, 430, 70, 430, 0);
+      for (let d = 0; d <= maxD; d++) {
+        c.fillStyle = this.col(d, 0.9, -8); c.fill(paths[d]);
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = this.col(d, 0.7, 12); c.lineWidth = Math.max(0.8, 2.5 - d * 0.15); c.stroke(paths[d]);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    /* --- снежинка Коха: на каждой стороне вырастает зубец --- */
+    prepKoch() {
+      const R = 405, P = [];
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * TAU) / 3; P.push(Math.cos(a) * R, Math.sin(a) * R); }
+      // в какую сторону «наружу»
+      const mx = (P[0] + P[2]) / 2, my = (P[1] + P[3]) / 2, nx = -(P[3] - P[1]), ny = P[2] - P[0];
+      this.kSign = mx * nx + my * ny > 0 ? 1 : -1;
+      this.koch = [P];
+      for (let L = 1; L <= this.F.levels; L++) this.koch.push(this.kochStep(this.koch[L - 1], 1));
+    }
+    kochStep(P, e) {
+      const n = P.length / 2, out = [], h = (Math.sqrt(3) / 6) * e * this.kSign;
+      for (let i = 0; i < n; i++) {
+        const ax = P[2 * i], ay = P[2 * i + 1], j = (i + 1) % n, bx = P[2 * j], by = P[2 * j + 1];
+        const dx = bx - ax, dy = by - ay;
+        out.push(ax, ay, ax + dx / 3, ay + dy / 3, (ax + bx) / 2 - dy * h, (ay + by) / 2 + dx * h, ax + (dx * 2) / 3, ay + (dy * 2) / 3);
+      }
+      return out;
+    }
+    drawKoch(c, e) {
+      const P = this.state === 'grow' ? this.kochStep(this.koch[this.L], e) : this.koch[this.L];
+      const path = new Path2D();
+      path.moveTo(P[0], P[1]);
+      for (let i = 2; i < P.length; i += 2) path.lineTo(P[i], P[i + 1]);
+      path.closePath();
+      c.rotate(this.rot * 0.6);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 420);
+      g.addColorStop(0, this.col(0, 0.05)); g.addColorStop(1, this.col(3, 0.28));
+      c.fillStyle = g; c.fill(path);
+      let st = this.col(2, 1, 10);
+      if (this.cfg.rainbow && c.createConicGradient) {
+        st = c.createConicGradient(this.t * 0.4, 0, 0);
+        for (let k = 0; k <= 6; k++) st.addColorStop(k / 6, hsla(this.hue + k * 60, 100, 66));
+      }
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = st; c.globalAlpha *= 0.25; c.lineWidth = 12; c.stroke(path);
+      c.globalAlpha /= 0.25; c.lineWidth = 2.6; c.stroke(path);
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- треугольник Серпинского: из каждого треугольника — три поменьше --- */
+    drawSier(c, e) {
+      const grow = this.state === 'grow', L = this.L, s = 1 - 0.5 * e, B = 9;
+      const paths = Array.from({ length: B }, () => new Path2D());
+      const tri = (P, ax, ay, bx, by, cx, cy) => { P.moveTo(ax, ay); P.lineTo(bx, by); P.lineTo(cx, cy); P.closePath(); };
+      const nb = (bk, d, k) => (d < 2 ? bk * 3 + k : bk);
+      const rec = (ax, ay, bx, by, cx, cy, d, bk) => {
+        if (d === L) {
+          if (!grow) { tri(paths[bk % B], ax, ay, bx, by, cx, cy); return; }
+          // три уголка сжимаются к своим вершинам — в середине открывается дырка
+          tri(paths[nb(bk, d, 0) % B], ax, ay, ax + (bx - ax) * s, ay + (by - ay) * s, ax + (cx - ax) * s, ay + (cy - ay) * s);
+          tri(paths[nb(bk, d, 1) % B], bx, by, bx + (ax - bx) * s, by + (ay - by) * s, bx + (cx - bx) * s, by + (cy - by) * s);
+          tri(paths[nb(bk, d, 2) % B], cx, cy, cx + (ax - cx) * s, cy + (ay - cy) * s, cx + (bx - cx) * s, cy + (by - cy) * s);
+          return;
+        }
+        const abx = (ax + bx) / 2, aby = (ay + by) / 2, acx = (ax + cx) / 2, acy = (ay + cy) / 2, bcx = (bx + cx) / 2, bcy = (by + cy) / 2;
+        rec(ax, ay, abx, aby, acx, acy, d + 1, nb(bk, d, 0));
+        rec(abx, aby, bx, by, bcx, bcy, d + 1, nb(bk, d, 1));
+        rec(acx, acy, bcx, bcy, cx, cy, d + 1, nb(bk, d, 2));
+      };
+      const R = 430, v = [0, 1, 2].map((i) => -Math.PI / 2 + (i * TAU) / 3);
+      c.rotate(this.rot * 0.4);
+      rec(Math.cos(v[0]) * R, Math.sin(v[0]) * R, Math.cos(v[1]) * R, Math.sin(v[1]) * R, Math.cos(v[2]) * R, Math.sin(v[2]) * R, 0, 0);
+      for (let i = 0; i < B; i++) {
+        const h = this.cfg.rainbow ? this.hue + i * 17 : this.hue + (i % 3) * 6;
+        c.fillStyle = hsla(h, 100, this.cfg.rainbow ? 58 : 46 + (i % 3) * 8, 0.95); c.fill(paths[i]);
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = hsla(h, 100, 72, 0.5); c.lineWidth = 1.4; c.stroke(paths[i]);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    /* --- общее для кривых: камера, чтобы кривая всегда помещалась, и раскраска по длине --- */
+    fitCam(c, P, box = 760, maxSc = 240) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < P.length; i += 2) { const x = P[i], y = P[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const sc = Math.min(maxSc, box / Math.max(x1 - x0, y1 - y0, 1e-3)), tx = -(x0 + x1) / 2, ty = -(y0 + y1) / 2;
+      if (!this.cam) this.cam = { sc, tx, ty };
+      else { const k = 0.12; this.cam.sc += (sc - this.cam.sc) * k; this.cam.tx += (tx - this.cam.tx) * k; this.cam.ty += (ty - this.cam.ty) * k; }
+      c.scale(this.cam.sc, this.cam.sc);
+      c.translate(this.cam.tx, this.cam.ty);
+      return 3.4 / this.cam.sc;
+    }
+    strokeCurve(c, P, lw, upto = 1, alpha = 1) {
+      const n = Math.floor((P.length / 2 - 1) * upto), chunks = Math.max(1, Math.min(24, n));
+      if (n < 1) return;
+      c.globalCompositeOperation = 'lighter';
+      for (let ch = 0; ch < chunks; ch++) {
+        const i0 = Math.floor((ch * n) / chunks), i1 = Math.floor(((ch + 1) * n) / chunks);
+        const path = new Path2D();
+        path.moveTo(P[2 * i0], P[2 * i0 + 1]);
+        for (let i = i0 + 1; i <= i1; i++) path.lineTo(P[2 * i], P[2 * i + 1]);
+        const f = ((ch + 0.5) * n) / chunks / (P.length / 2 - 1);
+        const h = this.cfg.rainbow ? this.hue + f * 300 : this.hue + Math.sin(f * 6) * 12, l = this.cfg.rainbow ? 62 : 50 + f * 20;
+        c.strokeStyle = hsla(h, 100, l, 0.18 * alpha); c.lineWidth = lw * 3.5; c.stroke(path);
+        c.strokeStyle = hsla(h, 100, l, alpha); c.lineWidth = lw; c.stroke(path);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- ковёр Серпинского: из каждого квадрата вырезается середина --- */
+    drawCarpet(c, e) {
+      const grow = this.state === 'grow', L = this.L, S = 600;
+      const holes = Array.from({ length: L + 1 }, () => new Path2D());
+      const rec = (x, y, size, d) => {
+        const h = size / 3;
+        if (d < L) {
+          holes[d].rect(x - h / 2, y - h / 2, h, h);
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) rec(x + i * h, y + j * h, h, d + 1);
+        } else if (grow) { const k = h * e; holes[d].rect(x - k / 2, y - k / 2, k, k); }
+      };
+      rec(0, 0, S, 0);
+      c.rotate(this.rot * 0.5);
+      const g = c.createLinearGradient(-S / 2, -S / 2, S / 2, S / 2);
+      for (let k = 0; k <= 4; k++) g.addColorStop(k / 4, this.cfg.rainbow ? hsla(this.hue + k * 70, 95, 58) : hsla(this.hue, 95, 42 + k * 6));
+      c.fillStyle = g; c.fillRect(-S / 2, -S / 2, S, S);
+      for (let d = 0; d <= L; d++) {
+        c.fillStyle = '#07070f'; c.fill(holes[d]);
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = this.col(d + 2, 0.8, 10); c.lineWidth = Math.max(0.8, 3 - d * 0.6); c.stroke(holes[d]);
+        c.globalCompositeOperation = 'source-over';
+      }
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = this.col(0, 0.5, 15); c.lineWidth = 4; c.strokeRect(-S / 2, -S / 2, S, S);
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- снежинка-крестик (Вичека): квадрат → пять квадратов крестом --- */
+    drawVicsek(c, e) {
+      const grow = this.state === 'grow', L = this.L, B = 25, s = 1 - e;
+      const paths = Array.from({ length: B }, () => new Path2D());
+      const KEEP = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]], GONE = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+      const nb = (bk, d, j) => (d < 2 ? bk * 5 + j : bk);
+      const rec = (x, y, size, d, bk) => {
+        const h = size / 3;
+        if (d === L) {
+          if (!grow) { paths[bk % B].rect(x - size / 2, y - size / 2, size, size); return; }
+          KEEP.forEach(([i, j], q) => paths[nb(bk, d, q) % B].rect(x + i * h - h / 2, y + j * h - h / 2, h, h));
+          const k = h * s;  // уголки тают
+          if (k > 0.3) GONE.forEach(([i, j]) => paths[bk % B].rect(x + i * h - k / 2, y + j * h - k / 2, k, k));
+          return;
+        }
+        KEEP.forEach(([i, j], q) => rec(x + i * h, y + j * h, h, d + 1, nb(bk, d, q)));
+      };
+      c.rotate(this.rot * 0.5 + Math.PI / 4);
+      rec(0, 0, 610, 0, 0);
+      for (let i = 0; i < B; i++) {
+        const h = this.cfg.rainbow ? this.hue + i * 13 : this.hue + (i % 5) * 4;
+        c.fillStyle = hsla(h, 100, this.cfg.rainbow ? 58 : 44 + (i % 5) * 6, 0.95); c.fill(paths[i]);
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = hsla(h, 100, 75, 0.45); c.lineWidth = 1.2; c.stroke(paths[i]);
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    /* --- H-дерево: на концах каждой линии вырастает новая, поперёк --- */
+    drawHTree(c, e) {
+      const grow = this.state === 'grow', maxD = grow ? this.L + 1 : this.L;
+      const paths = Array.from({ length: maxD + 1 }, () => new Path2D()), dots = new Path2D();
+      const rec = (x, y, len, hor, d) => {
+        const half = (len / 2) * (grow && d === maxD ? e : 1);
+        const ax = hor ? x - half : x, ay = hor ? y : y - half, bx = hor ? x + half : x, by = hor ? y : y + half;
+        paths[d].moveTo(ax, ay); paths[d].lineTo(bx, by);
+        if (d === this.F.levels && half > 1) { for (const [px, py] of [[ax, ay], [bx, by]]) { dots.moveTo(px + 2.5, py); dots.arc(px, py, 2.5, 0, TAU); } }
+        if (d < maxD) { rec(ax, ay, len / Math.SQRT2, !hor, d + 1); rec(bx, by, len / Math.SQRT2, !hor, d + 1); }
+      };
+      c.rotate(this.rot * 0.4);
+      rec(0, 0, 370, true, 0);
+      c.globalCompositeOperation = 'lighter';
+      for (let d = 0; d <= maxD; d++) {
+        const w = Math.max(1.2, 9 * Math.pow(0.78, d));
+        c.strokeStyle = this.col(d, 0.16); c.lineWidth = w + 7; c.stroke(paths[d]);
+        c.strokeStyle = this.col(d, 0.95); c.lineWidth = w; c.stroke(paths[d]);
+      }
+      c.fillStyle = hsla(this.hue + 180, 100, 75, 0.9); c.fill(dots);
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- круги из кругов: на краю каждого круга вырастают круги вдвое меньше --- */
+    drawCircles(c, e) {
+      const grow = this.state === 'grow', maxD = grow ? this.L + 1 : this.L;
+      const paths = Array.from({ length: maxD + 1 }, () => new Path2D());
+      const rec = (x, y, r, ang, d, root) => {
+        const rr = r * (grow && d === maxD ? e : 1);
+        paths[d].moveTo(x + rr, y); paths[d].arc(x, y, Math.max(0, rr), 0, TAU);
+        if (d >= maxD) return;
+        const base = ang + Math.sin(this.t * 0.5 + d) * 0.35;
+        for (let j = 0; j < 4; j++) {
+          if (!root && j === 2) continue;           // назад, к родителю, не растём
+          const a = base + (j * Math.PI) / 2;
+          rec(x + Math.cos(a) * r, y + Math.sin(a) * r, r / 2, a, d + 1, false);
+        }
+      };
+      c.rotate(this.rot * 0.5);
+      rec(0, 0, 205, -Math.PI / 2, 0, true);
+      c.globalCompositeOperation = 'lighter';
+      for (let d = 0; d <= maxD; d++) {
+        c.fillStyle = this.col(d, 0.07); c.fill(paths[d]);
+        c.strokeStyle = this.col(d, 0.18); c.lineWidth = Math.max(2, 10 - d * 1.3); c.stroke(paths[d]);
+        c.strokeStyle = this.col(d, 0.95); c.lineWidth = Math.max(0.9, 3.2 - d * 0.35); c.stroke(paths[d]);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- кривая Леви: каждый отрезок сгибается уголком --- */
+    prepLevy() {
+      let P = [-1, 0, 1, 0];
+      this.levy = [P];
+      for (let L = 1; L <= this.F.levels; L++) { P = this.levyStep(P, 1); this.levy.push(P); }
+    }
+    levyStep(P, e) {
+      const out = [P[0], P[1]];
+      for (let i = 0; i + 3 < P.length; i += 2) {
+        const ax = P[i], ay = P[i + 1], bx = P[i + 2], by = P[i + 3], mx = (ax + bx) / 2, my = (ay + by) / 2;
+        out.push(mx + ((by - ay) / 2) * e, my - ((bx - ax) / 2) * e, bx, by);
+      }
+      return out;
+    }
+    drawLevy(c, e) {
+      const P = this.state === 'grow' ? this.levyStep(this.levy[this.L], e) : this.levy[this.L];
+      c.rotate(Math.sin(this.rot) * 0.25);
+      const lw = this.fitCam(c, P, 760, 300);
+      this.strokeCurve(c, P, lw);
+    }
+
+    /* --- кривая Гильберта: одна линия, которая заполняет весь квадрат --- */
+    prepHilbert() {
+      this.hil = [];
+      for (let L = 0; L <= this.F.levels; L++) {
+        const n = 2 ** (L + 1), S = 700, P = [];
+        for (let d = 0; d < n * n; d++) {
+          let x = 0, y = 0, t = d;
+          for (let s = 1; s < n; s *= 2) {
+            const rx = (t >> 1) & 1, ry = (t ^ rx) & 1;
+            if (!ry) { if (rx) { x = s - 1 - x; y = s - 1 - y; } const q = x; x = y; y = q; }
+            x += s * rx; y += s * ry; t >>= 2;
+          }
+          P.push(((x + 0.5) / n - 0.5) * S, (0.5 - (y + 0.5) / n) * S);
+        }
+        this.hil.push(P);
+      }
+    }
+    drawHilbert(c, e) {
+      c.rotate(this.rot * 0.3);
+      const lw = Math.max(1.6, 7 - this.L * 1.1);
+      if (this.state !== 'grow') { this.strokeCurve(c, this.hil[this.L], lw); return; }
+      this.strokeCurve(c, this.hil[this.L], lw, 1, 1 - e);           // старая линия гаснет,
+      this.strokeCurve(c, this.hil[this.L + 1], Math.max(1.4, lw * 0.6), e); // новая рисуется сама
+    }
+
+    /* --- кривая дракона: линия складывается пополам, копия поворачивается на 90° --- */
+    prepDragon() {
+      const P = [0, 0, 1, 0];
+      for (let L = 0; L < this.F.levels; L++) {
+        const m = P.length / 2 - 1, px = P[2 * m], py = P[2 * m + 1];
+        for (let k = m - 1; k >= 0; k--) { const dx = P[2 * k] - px, dy = P[2 * k + 1] - py; P.push(px - dy, py + dx); }
+      }
+      this.dragon = P;
+    }
+    drawDragon(c, e) {
+      const D = this.dragon, m = 2 ** this.L, grow = this.state === 'grow';
+      const P = D.slice(0, 2 * (m + 1));
+      if (grow) {
+        const px = D[2 * m], py = D[2 * m + 1], th = (e * Math.PI) / 2, cs = Math.cos(th), sn = Math.sin(th);
+        for (let k = m - 1; k >= 0; k--) { const dx = D[2 * k] - px, dy = D[2 * k + 1] - py; P.push(px + dx * cs - dy * sn, py + dx * sn + dy * cs); }
+      }
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < P.length; i += 2) { const x = P[i], y = P[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      // камера плавно отъезжает, чтобы дракон всегда помещался
+      const sc = Math.min(240, 760 / Math.max(x1 - x0, y1 - y0, 1e-3)), tx = -(x0 + x1) / 2, ty = -(y0 + y1) / 2;
+      if (!this.cam) this.cam = { sc, tx, ty };
+      else { const k = 0.12; this.cam.sc += (sc - this.cam.sc) * k; this.cam.tx += (tx - this.cam.tx) * k; this.cam.ty += (ty - this.cam.ty) * k; }
+      c.rotate(this.rot * 0.35);
+      c.scale(this.cam.sc, this.cam.sc);
+      c.translate(this.cam.tx, this.cam.ty);
+      const n = P.length / 2 - 1, chunks = Math.min(24, n), lw = 3.4 / this.cam.sc;
+      c.globalCompositeOperation = 'lighter';
+      for (let ch = 0; ch < chunks; ch++) {
+        const i0 = Math.floor((ch * n) / chunks), i1 = Math.floor(((ch + 1) * n) / chunks);
+        const path = new Path2D();
+        path.moveTo(P[2 * i0], P[2 * i0 + 1]);
+        for (let i = i0 + 1; i <= i1; i++) path.lineTo(P[2 * i], P[2 * i + 1]);
+        const f = ch / chunks, h = this.cfg.rainbow ? this.hue + f * 300 : this.hue + Math.sin(f * 6) * 12;
+        const l = this.cfg.rainbow ? 62 : 50 + f * 20;
+        c.strokeStyle = hsla(h, 100, l, 0.18); c.lineWidth = lw * 3.5; c.stroke(path);
+        c.strokeStyle = hsla(h, 100, l, 1); c.lineWidth = lw; c.stroke(path);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  /* ================= разное: круги заполняют фигуру, маятники, узоры из ниток ================= */
+  const CONTAINERS = {
+    trapezoid: { title: 'Круги заполняют трапецию ⚪', caption: 'Сначала один большой круг — потом всё меньше и меньше, до самых углов',
+      poly: () => [[-380, 250], [380, 250], [210, -250], [-210, -250]] },
+    heart: { title: 'Сердце из кругов 💗', caption: 'Каждый новый круг — самый большой, какой ещё влезет',
+      poly: () => Array.from({ length: 160 }, (_, i) => { const t = (i / 160) * TAU;
+        return [16 * Math.sin(t) ** 3 * 24, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 24 - 60]; }) },
+    star: { title: 'Звезда из кругов ⭐', caption: 'Круги пробираются в самые острые лучи',
+      poly: () => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 180 : 435; return [Math.cos(a) * r, Math.sin(a) * r + 25]; }) },
+    triangle: { title: 'Треугольник из кругов 🔺', caption: 'Сколько кругов поместится в треугольник?',
+      poly: () => [0, 1, 2].map((i) => { const a = -Math.PI / 2 + (i * TAU) / 3; return [Math.cos(a) * 450, Math.sin(a) * 450 + 70]; }) },
+    square: { title: 'Квадрат из кругов 🟦', caption: 'Круги заполняют квадрат — до самых уголков',
+      poly: () => [[-350, -350], [350, -350], [350, 350], [-350, 350]] },
+  };
+  const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071], [-0.7071, 0.7071], [0.7071, -0.7071], [-0.7071, -0.7071]];
+
+  class PackSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+    reset() {
+      this.C = CONTAINERS[this.cfg.container] || CONTAINERS.trapezoid;
+      this.poly = this.C.poly();
+      this.hue = this.cfg.hue0 ?? rand(0, 360);
+      this.circles = []; this.fresh = []; this.cache = Array.from({ length: 12 }, () => new Path2D());
+      this.state = 'fill'; this.stateT = 0; this.acc = 0; this.firstR = 0; this.curR = 0;
+      this.parts = []; this.waves = []; this.msg = null;
+      this.shapePath = new Path2D();
+      this.poly.forEach(([x, y], i) => (i ? this.shapePath.lineTo(x, y) : this.shapePath.moveTo(x, y)));
+      this.shapePath.closePath();
+      // сетка точек внутри фигуры; у каждой — сколько места свободно вокруг
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of this.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const xs = [], ys = [], fs = [], g = 4;
+      for (let y = y0 + g / 2; y < y1; y += g) for (let x = x0 + g / 2; x < x1; x += g) {
+        if (!this.inside(x, y)) continue;
+        const f = this.edgeDist(x, y);
+        if (f > 2) { xs.push(x); ys.push(y); fs.push(f); }
+      }
+      this.px = Float32Array.from(xs); this.py = Float32Array.from(ys); this.pf = Float32Array.from(fs); this.n = xs.length;
+    }
+    inside(x, y) {
+      const P = this.poly; let c = false;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+      }
+      return c;
+    }
+    edgeDist(x, y) {
+      const P = this.poly; let m = Infinity;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        const ax = P[j][0], ay = P[j][1], dx = P[i][0] - ax, dy = P[i][1] - ay;
+        const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+        if (d < m) m = d;
+      }
+      return m;
+    }
+    // новый круг — самый большой, какой ещё влезает
+    place() {
+      const MIN = 1.3, GAP = 1.5, { px, py, pf } = this;
+      let best = -1, bf = 0;
+      for (let i = 0; i < this.n; i++) if (pf[i] > bf) { bf = pf[i]; best = i; }
+      if (best < 0 || bf < MIN + GAP) return false;
+      let x = px[best], y = py[best];
+      const near = this.circles.filter((q) => Math.hypot(q.x - x, q.y - y) - q.r < bf + 14);
+      const free = (x, y) => { let m = this.edgeDist(x, y); for (const q of near) { const d = Math.hypot(q.x - x, q.y - y) - q.r; if (d < m) m = d; } return m; };
+      let f = free(x, y);
+      for (let st = 2; st > 0.2; st /= 2) {
+        for (let it = 0, moved = true; moved && it < 6; it++) {
+          moved = false;
+          for (const [dx, dy] of DIRS8) {
+            const nx = x + dx * st, ny = y + dy * st;
+            if (!this.inside(nx, ny)) continue;
+            const nf = free(nx, ny);
+            if (nf > f) { f = nf; x = nx; y = ny; moved = true; }
+          }
+        }
+      }
+      const r = f - GAP;
+      if (r < MIN) { pf[best] = 0; return true; }
+      if (!this.firstR) this.firstR = r;
+      this.curR = r;
+      const q = { x, y, r, born: this.t, b: clamp(Math.floor(Math.log2(this.firstR / r) * 1.6), 0, 11) };
+      this.circles.push(q); this.fresh.push(q);
+      let n = this.n;
+      for (let i = 0; i < n; i++) {
+        const d = Math.hypot(px[i] - x, py[i] - y) - r;
+        if (d < pf[i]) {
+          pf[i] = d;
+          if (d < MIN + GAP) { n--; px[i] = px[n]; py[i] = py[n]; pf[i] = pf[n]; i--; }
+        }
+      }
+      this.n = n;
+      if (r > 40) this.waves.push({ x, y, r, vr: 160, life: 0.35, max: 0.35, hue: this.cfg.rainbow ? this.hue + q.b * 26 : this.hue, w: 6 });
+      sound().blip(r);
+      return true;
+    }
+    progress() {
+      if (this.state !== 'fill') return 1;
+      return this.firstR ? clamp(Math.log(this.firstR / this.curR) / Math.log(this.firstR / 1.3), 0, 1) : 0;
+    }
+    subText() { return `Кругов: ${this.circles.length}${this.state === 'fill' ? '' : ' ✨'}`; }
+    step(dt) {
+      const sp = this.cfg.speed || 1;
+      this.t += dt; this.stateT += dt;
+      if (this.state === 'fill') {
+        this.acc = Math.min(1, this.acc + dt * sp);
+        for (let k = 0; k < 4; k++) {
+          const delay = Math.max(0.045, 0.7 * Math.pow(0.94, this.circles.length));
+          if (this.acc < delay) break;
+          this.acc -= delay;
+          if (!this.place() || this.circles.length >= 4000) {
+            this.state = 'hold'; this.stateT = 0; this.flash = 0.15; sound().win(); break;
+          }
+        }
+      } else if (this.state === 'hold') { if (this.stateT > 3.2) { this.state = 'fade'; this.stateT = 0; } }
+      else if (this.stateT > 0.9) { this.reset(); return; }
+      this.updateFx(dt);
+    }
+    colorFor(b, a, l = 0) {
+      return this.cfg.rainbow ? hsla(this.hue + b * 26, 95, 58 + l, a) : hsla(this.hue + b * 2, 92, 38 + b * 4 + l, a);
+    }
+    render(c) {
+      c.save();
+      if (this.state === 'fade') c.globalAlpha = Math.max(0, 1 - this.stateT / 0.9);
+      c.fillStyle = 'rgba(255,255,255,.035)'; c.fill(this.shapePath);
+      c.globalCompositeOperation = 'lighter';
+      c.lineJoin = 'round';
+      c.strokeStyle = this.colorFor(0, 0.22); c.lineWidth = 16; c.stroke(this.shapePath);
+      c.strokeStyle = this.colorFor(0, 0.95, 12); c.lineWidth = 4; c.stroke(this.shapePath);
+      c.globalCompositeOperation = 'source-over';
+      // уже выросшие круги — пачками по цвету, это быстро даже на телефоне
+      this.fresh = this.fresh.filter((q) => {
+        if (this.t - q.born < 0.35) return true;
+        this.cache[q.b].moveTo(q.x + q.r, q.y); this.cache[q.b].arc(q.x, q.y, q.r, 0, TAU);
+        return false;
+      });
+      for (let b = 0; b < 12; b++) {
+        c.fillStyle = this.colorFor(b, 0.9); c.fill(this.cache[b]);
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = this.colorFor(b, 0.55, 22); c.lineWidth = 1.6; c.stroke(this.cache[b]);
+        c.globalCompositeOperation = 'source-over';
+      }
+      for (const q of this.fresh) {
+        const k = easeBack(Math.min(1, (this.t - q.born) / 0.35)), r = Math.max(0, q.r * k);
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = this.colorFor(q.b, 0.35, 20); c.beginPath(); c.arc(q.x, q.y, r + Math.min(18, r * 0.3), 0, TAU); c.fill();
+        c.globalCompositeOperation = 'source-over';
+        c.fillStyle = this.colorFor(q.b, 1, 14); c.beginPath(); c.arc(q.x, q.y, r, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  /* --- волна маятников: у каждого чуть другой период — получаются змейки и узоры --- */
+  class PendulumSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+    reset() {
+      this.N = 16; this.T = 60; this.K = 24; this.time = 0;
+      this.hue = this.cfg.hue0 ?? rand(0, 360);
+      this.side = new Array(this.N).fill(1); this.hist = [];
+      this.parts = []; this.waves = []; this.msg = null;
+    }
+    pos(k, time) { return Math.cos((TAU * (this.K + k) * time) / this.T) * 330; }
+    progress() { return (this.time % this.T) / this.T; }
+    subText() { return `Снова вместе через ${Math.ceil(this.T - (this.time % this.T))} с`; }
+    step(dt) {
+      this.t += dt; this.time += dt * (this.cfg.speed || 1);
+      let notes = 0;
+      for (let k = 0; k < this.N; k++) {
+        const s = this.pos(k, this.time) >= 0 ? 1 : -1;
+        if (s !== this.side[k]) { this.side[k] = s; if (notes++ < 3) sound().pluck(k, 0.07); }
+      }
+      this.updateFx(dt);
+    }
+    render(c) {
+      const N = this.N, gap = 760 / (N - 1), rb = this.cfg.rainbow;
+      const hue = (k) => (rb ? this.hue + k * 20 : this.hue + k * 2);
+      c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -400); c.lineTo(0, 400); c.stroke();
+      // следы
+      c.globalCompositeOperation = 'lighter';
+      for (let j = 1; j <= 8; j++) {
+        const tt = this.time - j * 0.022 * (this.cfg.speed || 1);
+        for (let k = 0; k < N; k++) {
+          c.fillStyle = hsla(hue(k), 100, 60, 0.13 * (1 - j / 9));
+          c.beginPath(); c.arc(this.pos(k, tt), -380 + k * gap, 17, 0, TAU); c.fill();
+        }
+      }
+      // змейка через все шарики
+      const path = new Path2D();
+      for (let k = 0; k < N; k++) { const x = this.pos(k, this.time), y = -380 + k * gap; k ? path.lineTo(x, y) : path.moveTo(x, y); }
+      c.strokeStyle = hsla(this.hue + 180, 100, 75, 0.25); c.lineWidth = 3; c.stroke(path);
+      c.globalCompositeOperation = 'source-over';
+      for (let k = 0; k < N; k++) this.drawBall(c, { x: this.pos(k, this.time), y: -380 + k * gap, r: 17, hue: hue(k) });
+    }
+  }
+
+  /* --- узоры из ниток: точки на круге соединяются нитками «i → i × k», k плавно растёт --- */
+  class StringSim extends Sim {
+    constructor(canvas, cfg) { super(canvas, cfg); this.reset(); }
+    reset() {
+      this.k = 2; this.kMax = 21; this.state = 'play'; this.stateT = 0;
+      this.hue = this.cfg.hue0 ?? rand(0, 360);
+      this.parts = []; this.waves = []; this.msg = null;
+    }
+    progress() { return (this.k - 2) / (this.kMax - 2); }
+    subText() { return `Множитель: ${this.k.toFixed(2).replace('.', ',')}`; }
+    step(dt) {
+      this.t += dt; this.stateT += dt;
+      if (this.state === 'play') {
+        const before = Math.floor(this.k);
+        this.k += dt * 0.16 * (this.cfg.speed || 1);
+        if (Math.floor(this.k) !== before) sound().chime(Math.floor(this.k));
+        if (this.k >= this.kMax) { this.state = 'fade'; this.stateT = 0; }
+      } else if (this.stateT > 0.9) this.reset();
+      this.updateFx(dt);
+    }
+    render(c) {
+      const N = 240, R = 410, CH = 24, k = this.k;
+      c.save();
+      if (this.state === 'fade') c.globalAlpha = Math.max(0, 1 - this.stateT / 0.9);
+      c.rotate(this.t * 0.05);
+      c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 2;
+      c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+      c.globalCompositeOperation = 'lighter';
+      for (let ch = 0; ch < CH; ch++) {
+        const path = new Path2D();
+        for (let i = Math.floor((ch * N) / CH); i < Math.floor(((ch + 1) * N) / CH); i++) {
+          const a = -Math.PI / 2 + (i * TAU) / N, b = -Math.PI / 2 + (i * k * TAU) / N;
+          path.moveTo(Math.cos(a) * R, Math.sin(a) * R); path.lineTo(Math.cos(b) * R, Math.sin(b) * R);
+        }
+        const h = this.cfg.rainbow ? this.hue + (ch / CH) * 330 : this.hue + Math.sin(ch / 3) * 12;
+        c.strokeStyle = hsla(h, 100, this.cfg.rainbow ? 60 : 55, 0.5); c.lineWidth = 1.3; c.stroke(path);
+      }
+      c.globalCompositeOperation = 'source-over';
+      c.restore();
+    }
+  }
+  const MISC = {
+    trapezoid: { mode: 'pack', container: 'trapezoid' }, pendulum: { mode: 'pendulum' }, heart: { mode: 'pack', container: 'heart' },
+    strings: { mode: 'strings' }, star: { mode: 'pack', container: 'star' }, triangle: { mode: 'pack', container: 'triangle' },
+    square: { mode: 'pack', container: 'square' },
+  };
+  const MISC_TEXT = {
+    pendulum: ['Волна маятников 🌊', '16 маятников, у каждого свой ритм — смотри, какие узоры получаются'],
+    strings: ['Узоры из ниток 🧵', 'Точки на круге соединяются нитками — и узор всё время меняется'],
+  };
+
+  /* ================= настройки «человеческими» словами → параметры симуляции =================
+     У каждого видео есть spec — понятные настройки. Их же меняют Claude, разбор текста и ползунки. */
+  const RACE_HUES = [355, 215, 125, 50, 280, 28]; // красный, синий, зелёный, жёлтый, фиолетовый, оранжевый
+  const SPEC_DEFAULT = {
+    mode: 'rings', title: '', caption: '', winText: '',
+    rings: 12, spin: 1.1, gap: 36, dir: 'alternate',
+    balls: 1, race: false, spawn: 0, collide: false,
+    ballSize: 15, thickness: 11, gravity: 1500, rainbow: true, hue: 200, growth: 5, life: 3,
+    shape: 'ball', fractal: 'tree', container: 'trapezoid',
+  };
+  const SPEC_KEYS = Object.keys(SPEC_DEFAULT);
+
+  // приводит что угодно (ответ Claude, разбор текста, ползунки) к допустимым значениям
+  function normalizeSpec(s) {
+    s = s && typeof s === 'object' ? s : {};
+    const num = (k, a, b, round) => {
+      let v = Number(s[k]);
+      if (s[k] === null || s[k] === '' || s[k] === undefined || !Number.isFinite(v)) v = SPEC_DEFAULT[k];
+      v = clamp(v, a, b);
+      return round ? Math.round(v) : v;
+    };
+    const str = (k, max) => (typeof s[k] === 'string' ? s[k].trim().slice(0, max) : '');
+    const bool = (k) => (typeof s[k] === 'boolean' ? s[k] : s[k] === 'true' ? true : s[k] === 'false' ? false : SPEC_DEFAULT[k]);
+    const out = {
+      mode: ['grow', 'freeze', 'fractal', 'pack', 'pendulum', 'strings'].includes(s.mode) ? s.mode : 'rings',
+      title: str('title', 40), caption: str('caption', 140), winText: str('winText', 24),
+      rings: num('rings', 3, 40, true), spin: +num('spin', 0.1, 4).toFixed(2), gap: num('gap', 15, 120, true),
+      dir: ['alternate', 'same', 'spiral'].includes(s.dir) ? s.dir : 'alternate',
+      balls: num('balls', 1, 6, true), race: bool('race'), spawn: num('spawn', 0, 3, true), collide: bool('collide'),
+      ballSize: num('ballSize', 5, 30, true), thickness: num('thickness', 3, 24, true), gravity: num('gravity', 0, 3000, true),
+      rainbow: bool('rainbow'), hue: num('hue', 0, 360, true), growth: +num('growth', 1, 12).toFixed(1),
+      life: +num('life', 1, 10).toFixed(1),
+      shape: ['ball', 'cube', 'triangle'].includes(s.shape) ? s.shape : s.shape === 'square' ? 'cube' : 'ball',
+      fractal: FRACTALS[s.fractal] ? s.fractal : 'tree',
+      container: CONTAINERS[s.container] ? s.container : 'trapezoid',
+    };
+    if (out.race) { out.balls = Math.max(2, out.balls); out.spawn = 0; }
+    return out;
+  }
+
+  // одинаковы ли две залипалки (надписи не считаем)
+  function sameSpec(a, b) {
+    a = normalizeSpec(a); b = normalizeSpec(b);
+    return SPEC_KEYS.every((k) => k === 'title' || k === 'caption' || k === 'winText' || a[k] === b[k]);
+  }
+
+  // заголовок, если его не задали — по самой заметной особенности
+  const seconds = (v) => {
+    if (v % 1) return `${String(v).replace('.', ',')} секунды`;
+    const k = v % 10, kk = v % 100;
+    return `${v} ${k === 1 && kk !== 11 ? 'секунда' : k >= 2 && k <= 4 && (kk < 12 || kk > 14) ? 'секунды' : 'секунд'}`;
+  };
+  function autoTitle(s) {
+    if (s.mode === 'fractal') return FRACTALS[s.fractal].title;
+    if (s.mode === 'pack') return CONTAINERS[s.container].title;
+    if (MISC_TEXT[s.mode]) return MISC_TEXT[s.mode][0];
+    if (s.mode === 'grow') return 'Растёт от каждого удара';
+    if (s.mode === 'freeze') return `${seconds(s.life)} на побег ❄️`;
+    if (s.race) return 'Кто кого? ⚔️';
+    if (s.spawn) return `+${s.spawn} за каждое кольцо`;
+    if (s.gravity === 0) return 'Невесомость 🪐';
+    if (s.spin >= 2.2) return 'Безумная скорость ⚡';
+    if (s.spin <= 0.6) return 'Медленно и спокойно 🌙';
+    if (s.dir === 'spiral') return 'Спиральный побег 🌀';
+    return s.balls > 1 ? 'Выберутся ли шарики? 🤔' : 'Выберется ли шарик? 🤔';
+  }
+
+  // готовые параметры для симуляции; надписи — с нужной фигурой («кубик», «треугольник»)
+  function fromSpec(raw) {
+    const cfg = buildCfg(raw);
+    if (cfg.shape !== 'ball' && ['rings', 'grow', 'freeze'].includes(cfg.type)) for (const k of ['title', 'caption', 'winText']) cfg[k] = shapeWords(cfg[k], cfg.shape);
+    return cfg;
+  }
+  function buildCfg(raw) {
+    const s = normalizeSpec(raw);
+    const k = Math.sqrt(Math.max(s.gravity, 450) / 1500); // при сильной гравитации шарик быстрее
+    const many = s.balls > 3 || s.spawn > 0;
+    const cfg = {
+      g: s.gravity, v0: 750 * k, vmin: 650 * k, vmax: 2200 * k, boost: 1, jitter: 0.05, stall: 6,
+      title: s.title || autoTitle(s), caption: s.caption || 'Своя залипалка ✨',
+      bgHue: s.rainbow ? rand(0, 360) : s.hue, spec: s, shape: s.shape,
+    };
+    if (['pack', 'pendulum', 'strings'].includes(s.mode)) {
+      return { ...cfg, type: s.mode, container: s.container, speed: s.spin / 1.1, rainbow: s.rainbow, hue0: s.rainbow ? undefined : s.hue,
+        caption: s.caption || (s.mode === 'pack' ? CONTAINERS[s.container].caption : MISC_TEXT[s.mode][1]) };
+    }
+    if (s.mode === 'fractal') {
+      const F = FRACTALS[s.fractal];
+      return { ...cfg, type: 'fractal', kind: s.fractal, speed: s.spin / 1.1, rainbow: s.rainbow, hue0: s.rainbow ? undefined : s.hue,
+        caption: s.caption || F.caption };
+    }
+    if (s.mode === 'grow') {
+      return { ...cfg, type: 'grow', rigid: true, v0: 900 * k, vmin: 900 * k, vmax: 2300 * k,
+        r0: s.ballSize, grow: 1 + s.growth / 100, growAdd: 1,
+        hueStep: s.rainbow ? 9 : 0, hue0: s.rainbow ? undefined : s.hue, popAt: 0.965, trail: 14,
+        winText: s.winText || 'БАХ! 💥' };
+    }
+    if (s.mode === 'freeze') {
+      return { ...cfg, type: 'freeze', v0: 820 * k, vmin: 650 * k, vmax: 1900 * k, jitter: 0.08,
+        thick: s.thickness, gap: (s.gap * Math.PI) / 180, spin: s.spin, ballR: s.ballSize, life: s.life,
+        hue0: s.rainbow ? undefined : s.hue, hueStep: s.rainbow ? 29 : 0, openOver: 10, widenAfter: 20, maxFrozen: 80,
+        winText: s.winText || 'ВЫБРАЛСЯ! 🎉' };
+    }
+    return { ...cfg, type: 'rings', rings: s.rings,
+      inner: Math.max(s.ballSize * 4.2, s.rings > 24 ? 70 : s.rings > 14 ? 85 : 110),
+      thick: s.thickness, gap: (s.gap * Math.PI) / 180, spin: s.spin,
+      alternate: s.dir === 'alternate', spiral: s.dir === 'spiral' ? 0.26 : null, spinJitter: s.dir === 'alternate' ? 0.15 : 0,
+      hue0: s.rainbow ? undefined : s.hue - 15, hueStep: s.rainbow ? Math.min(40, 330 / s.rings) : 30 / s.rings,
+      balls: s.balls, spawn: s.spawn, maxBalls: 60, ballHues: s.race ? RACE_HUES.slice(0, s.balls) : null,
+      collide: s.collide || s.race, ballR: s.ballSize, recolor: !s.race,
+      trail: many ? 8 : 20, noteGap: many ? 0.08 : 0.05, winText: s.winText || 'СВОБОДА! 🎉' };
+  }
+
+  /* ================= готовые варианты ленты ================= */
+  const PRESET_SPECS = {
+    freeze: { mode: 'freeze', title: '3 секунды на побег ❄️', caption: 'Каждый шарик замерзает через 3 секунды. Какой выберется?',
+      winText: 'ВЫБРАЛСЯ! 🎉', spin: 0.9, gap: 26, thickness: 14, ballSize: 24, gravity: 1400, life: 3 },
+    classic: { title: 'Выберется ли шарик? 🤔', caption: 'Сможет вырваться из всех колец?', winText: 'СВОБОДА! 🎉',
+      rings: 12, spin: 1.15, gap: 36, thickness: 13, ballSize: 16 },
+    spiral: { title: 'Спиральный побег 🌀', caption: 'Щели выстроены спиралью — смотри, как он пролетает пачками', winText: 'ВЫРВАЛСЯ! 🌀',
+      rings: 24, spin: 0.85, gap: 33, dir: 'spiral', thickness: 6, ballSize: 11, gravity: 1400 },
+    multiply: { title: '+2 шарика за кольцо', caption: 'Каждое разбитое кольцо — ещё два шарика', winText: 'ВСЕ НА СВОБОДЕ!',
+      rings: 16, spin: 1.3, gap: 40, thickness: 9, ballSize: 10, spawn: 2 },
+    duel: { title: 'Красный vs Синий ⚔️', caption: 'Кто разобьёт больше колец? Пиши в комменты 👇',
+      rings: 15, spin: 1.0, gap: 34, thickness: 11, ballSize: 16, balls: 2, race: true, rainbow: false, hue: 262 },
+    grow: { mode: 'grow', title: 'Растёт от каждого удара', caption: 'Сколько ударов до взрыва?', winText: 'БАХ! 💥',
+      ballSize: 16, growth: 5, gravity: 1700 },
+    chaos: { title: 'Безумная скорость ⚡', caption: 'Кольца крутятся в два раза быстрее', winText: 'ВЫЖИЛ! ⚡',
+      rings: 20, spin: 2.4, gap: 31, thickness: 8, ballSize: 12, gravity: 1900 },
+  };
+  const presets = {};
+  for (const [name, s] of Object.entries(PRESET_SPECS)) presets[name] = (shape = 'ball') => fromSpec({ ...SPEC_DEFAULT, ...s, shape });
+  const MISC_KINDS = Object.keys(MISC), misc = {};
+  for (const k of MISC_KINDS) misc[k] = () => fromSpec({ ...SPEC_DEFAULT, ...MISC[k] });
+  const fractals = {};
+  for (const kind of FRACTAL_KINDS) {
+    fractals[kind] = () => fromSpec({ ...SPEC_DEFAULT, mode: 'fractal', fractal: kind, title: FRACTALS[kind].title, caption: FRACTALS[kind].caption });
+  }
+
+  window.Sims = {
+    presets, fractals, FRACTAL_KINDS, misc, MISC_KINDS, fromSpec, normalizeSpec, sameSpec, SPEC_DEFAULT, SPEC_KEYS,
+    create(canvas, cfg) {
+      if (cfg.type === 'gen') return new window.GenSim(canvas, cfg); // код от ИИ — в отдельном потоке
+      if (cfg.type === 'freeze') return new FreezeSim(canvas, cfg);
+      if (cfg.type === 'fractal') return new FractalSim(canvas, cfg);
+      if (cfg.type === 'pack') return new PackSim(canvas, cfg);
+      if (cfg.type === 'pendulum') return new PendulumSim(canvas, cfg);
+      if (cfg.type === 'strings') return new StringSim(canvas, cfg);
+      return cfg.type === 'grow' ? new GrowSim(canvas, cfg) : new RingSim(canvas, cfg);
+    },
+  };
+})();
+
+</script>
+  <script>
+/* Залипалки, которые придумывает ИИ.
+   Claude пишет код (setup/update/draw), он работает в отдельном потоке (Web Worker) на своём холсте:
+   ошибка или зависание в нём не ломают страницу — поток просто останавливается. */
+(() => {
+  /* ---------- среда, в которой работает код от ИИ (без шаблонных строк внутри — это текст для потока) ---------- */
+  const RUNTIME_HEAD = [
+    'var TAU = Math.PI * 2;',
+    'var W = 1000, H = 1000, progress = 0;',
+    'function rand(a, b) { if (a === undefined) { a = 0; b = 1; } else if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }',
+    'function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }',
+    "function hsl(h, s, l, a) { return 'hsla(' + h + ',' + (s == null ? 100 : s) + '%,' + (l == null ? 60 : l) + '%,' + (a == null ? 1 : a) + ')'; }",
+    "var __cv = null, __cx = null, __sc = 1, __paused = true, __last = 0, __beat = 0, __failed = false, __drawn = false, __bg = '#07070f', __hue = 240, __title = '', __snd = {};",
+    "function __post(name, power) { var t = Date.now(); if (__snd[name] && t - __snd[name] < 40) return; __snd[name] = t; postMessage({ type: 'sound', name: name, power: power }); }",
+    "var sound = { bounce: function (p) { __post('bounce', p == null ? 1 : +p); }, shatter: function () { __post('shatter'); }, pop: function () { __post('pop'); }, win: function () { __post('win'); } };",
+    "function text(str, x, y, size, color, align) { var c = __cx; size = size || 40; c.save(); c.font = '800 ' + size + 'px -apple-system, system-ui, sans-serif'; c.textAlign = align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = size * 0.16; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(String(str), x, y); c.fillStyle = color || '#fff'; c.fillText(String(str), x, y); c.restore(); }",
+    "function __fail(e) { if (__failed) return; __failed = true; postMessage({ type: 'error', message: String((e && e.message) || e) }); }",
+    'function reset() { __drawn = false; try { if (__api && __api.setup) __api.setup(); } catch (e) { __fail(e); } }',
+    'var __api = null;',
+    '__api = (function () {',
+    '',
+  ].join('\n');
+
+  const RUNTIME_TAIL = [
+    '',
+    ";return { setup: typeof setup === 'function' ? setup : null, update: typeof update === 'function' ? update : null, draw: typeof draw === 'function' ? draw : null, status: typeof status === 'function' ? status : null };",
+    '})();',
+    "function __resize(w, h) { __cv.width = w; __cv.height = h; __sc = Math.min(w, h) / 1000; W = w / __sc; H = h / __sc; var g = __cx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) * 0.55); g.addColorStop(0, 'hsl(' + __hue + ',45%,13%)'); g.addColorStop(1, 'hsl(' + __hue + ',50%,3%)'); __bg = g; __drawn = false; }",
+    "function __fit(c, s, x, y, size, color, align) { c.font = '900 ' + size + 'px -apple-system, system-ui, sans-serif'; var w = c.measureText(s).width, max = align === 'left' ? 460 : W - 70; if (w > max) size = size * max / w; text(s, x, y, size, color, align); }",
+    "function __hud(c) { var st = ''; try { st = __api.status ? String(__api.status() || '') : ''; } catch (e) {} var top = H / 2 - 430, below = H / 2 - 430; c.save(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; if (top > 230) { __fit(c, __title, W / 2, top - 120, 50, '#fff'); if (st) __fit(c, st, W / 2, below > 230 ? H / 2 + 510 : top - 62, below > 230 ? 38 : 32, 'rgba(255,255,255,.88)'); } else { __fit(c, __title, 30, 125, 30, '#fff', 'left'); if (st) __fit(c, st, 30, 163, 24, 'rgba(255,255,255,.8)', 'left'); } c.restore(); }",
+    'var __raf = self.requestAnimationFrame ? function (f) { self.requestAnimationFrame(f); } : function (f) { setTimeout(function () { f(performance.now()); }, 16); };',
+    'function __frame(now) {',
+    '  if (__failed) return;',
+    '  __raf(__frame);',
+    // на паузе (видео не на экране) рисуем один кадр, чтобы при свайпе не было пусто
+    '  if (!__cx || (__paused && __drawn)) { __last = now; return; }',
+    '  var dt = __paused ? 0 : Math.min(0.033, Math.max(0, (now - __last) / 1000)); __last = now;',
+    '  var c = __cx;',
+    '  try {',
+    '    if (!__paused && __api.update) __api.update(dt);',
+    "    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;",
+    '    c.fillStyle = __bg; c.fillRect(0, 0, __cv.width, __cv.height);',
+    '    c.setTransform(__sc, 0, 0, __sc, 0, 0);',
+    '    c.save(); if (__api.draw) __api.draw(c); c.restore();',
+    '    c.setTransform(__sc, 0, 0, __sc, 0, 0); __hud(c); __drawn = true;',
+    '  } catch (e) { __fail(e); return; }',
+    "  if (now - __beat > 400) { __beat = now; postMessage({ type: 'beat', progress: +progress || 0 }); }",
+    '}',
+    'onmessage = function (e) {',
+    '  var m = e.data || {};',
+    "  if (m.type === 'init') { __cv = m.canvas; __cx = __cv.getContext('2d'); __hue = m.hue || 240; __title = m.title || ''; __resize(m.w, m.h); __paused = !!m.paused; reset(); __raf(__frame); postMessage({ type: 'beat', progress: 0 }); }",
+    "  else if (m.type === 'resize') { if (__cx) __resize(m.w, m.h); }",
+    "  else if (m.type === 'pause') { __paused = !!m.value; }",
+    "  else if (m.type === 'reset') { reset(); }",
+    '};',
+  ].join('\n');
+
+  const supported = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+    && typeof HTMLCanvasElement !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype;
+
+  /* ---------- «симуляция» для ленты: обёртка над потоком ---------- */
+  class GenSim {
+    constructor(canvas, cfg) {
+      this.canvas = canvas; this.cfg = cfg;
+      this.ok = true; this.active = false; this.sinceBeat = 0; this.prog = 0; this.notes = 0; this.level = 0;
+      this.w = 0; this.h = 0;
+      try {
+        const off = canvas.transferControlToOffscreen();
+        this.url = URL.createObjectURL(new Blob([RUNTIME_HEAD, cfg.code, RUNTIME_TAIL], { type: 'text/javascript' }));
+        this.worker = new Worker(this.url);
+        this.worker.onmessage = (e) => this.onMsg(e.data || {});
+        this.worker.onerror = (e) => { e.preventDefault(); this.fail(e.message || 'ошибка в коде'); };
+        const s = this.size();
+        this.w = s.w; this.h = s.h;
+        this.worker.postMessage({ type: 'init', canvas: off, w: s.w, h: s.h, hue: cfg.bgHue, title: cfg.title, paused: true }, [off]);
+      } catch (err) {
+        setTimeout(() => this.fail((err && err.message) || 'не получилось запустить код'), 0);
+      }
+    }
+    size() {
+      const r = this.canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      return { w: Math.max(2, Math.round(r.width * dpr)), h: Math.max(2, Math.round(r.height * dpr)) };
+    }
+    resize() {
+      const s = this.size();
+      if (this.worker && (s.w !== this.w || s.h !== this.h)) { this.w = s.w; this.h = s.h; this.worker.postMessage({ type: 'resize', w: s.w, h: s.h }); }
+      return true;
+    }
+    setActive(on) {
+      if (on === this.active) return;
+      this.active = on; this.sinceBeat = 0;
+      if (this.worker) this.worker.postMessage({ type: 'pause', value: !on });
+    }
+    // зовётся каждый кадр, пока видео на экране: следим, чтобы код не завис
+    step(dt) {
+      if (!this.active) this.setActive(true);
+      this.sinceBeat += dt;
+      if (this.ok && this.sinceBeat > 4) this.fail('код завис — похоже, бесконечный цикл');
+    }
+    draw() {}
+    release() { this.setActive(false); }
+    reset() { if (this.worker) this.worker.postMessage({ type: 'reset' }); }
+    progress() { return Math.max(0, Math.min(1, this.prog)); }
+    destroy() {
+      if (this.worker) this.worker.terminate();
+      if (this.url) URL.revokeObjectURL(this.url);
+      this.worker = null; this.url = null;
+    }
+    onMsg(m) {
+      if (m.type === 'beat') { this.sinceBeat = 0; this.prog = +m.progress || 0; }
+      else if (m.type === 'error') this.fail(m.message);
+      else if (m.type === 'sound' && this.active && window.Sound) {
+        if (m.name === 'bounce') Sound.bounce(this.notes++, Math.max(0.2, Math.min(1.2, +m.power || 1)), 0.06);
+        else if (m.name === 'shatter') Sound.shatter(this.level++);
+        else if (m.name === 'pop') Sound.pop();
+        else if (m.name === 'win') Sound.win();
+      }
+    }
+    fail(msg) {
+      if (!this.ok) return;
+      this.ok = false;
+      this.destroy();
+      window.dispatchEvent(new CustomEvent('gen-fail', { detail: { sim: this, message: String(msg || 'ошибка') } }));
+    }
+  }
+
+  /* ---------- запросы к Claude ---------- */
+  const RULES = `Rules for the code:
+- It runs inside a Web Worker and draws on a 2D canvas. Define top-level functions: setup() creates the initial state (called at start and whenever reset() is called); update(dt) advances the simulation by dt seconds (at most 0.033; use a few substeps for fast physics); draw(ctx) draws the current frame. Optionally status() returns a short Russian string (a counter like "Шариков: 12") shown under the animation.
+- Units: the canvas is W wide and H tall, where W is always 1000 and H is at least 1000 (about 1800 on phones). W and H are globals that can change on resize, so read them every frame. Keep the action inside a circle of radius 430 around (W/2, H/2): the page draws the title above that area and status() below it.
+- The page fills a dark background before each draw; draw on top. Make it satisfying: bright neon colours, glow (draw a wider translucent copy with ctx.globalCompositeOperation = 'lighter', then set it back to 'source-over'), trails, particle bursts, a little screen shake.
+- It must loop forever: when a round ends, show the result for a moment, then call reset().
+- Ready-made globals (do not redeclare them): W, H, TAU, rand(a, b), clamp(v, a, b), hsl(h, s, l, a) returns a CSS colour, text(str, x, y, size, color, align) draws outlined text, reset(), progress (set it to a number 0..1 for the progress bar), sound.bounce(power 0..1) plays the next musical note — call it on each bounce or hit; sound.shatter() when something breaks; sound.pop() for an explosion; sound.win() when a round ends.
+- No DOM, window, document, fetch, imports, timers or workers. Under 220 lines, at most about 600 particles, no unbounded loops.
+- Reply with one \`\`\`js code block whose first two lines are "// TITLE: <catchy Russian headline, at most 28 characters, may end with one emoji>" and "// CAPTION: <one short Russian sentence>".`;
+
+  const EXAMPLE = `The minimal shape (make yours much richer and prettier):
+\`\`\`js
+// TITLE: Шарик в круге
+// CAPTION: Прыгает и не останавливается
+let b, hits;
+function setup() { b = { x: W / 2, y: H / 2 - 200, vx: rand(-500, 500), vy: 0, r: 22 }; hits = 0; }
+function update(dt) {
+  b.vy += 1500 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+  const dx = b.x - W / 2, dy = b.y - H / 2, d = Math.hypot(dx, dy) || 1;
+  if (d > 430 - b.r) {
+    const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+    b.x = W / 2 + nx * (430 - b.r); b.y = H / 2 + ny * (430 - b.r);
+    if (vn > 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; hits++; sound.bounce(Math.min(1, vn / 1500)); }
+  }
+}
+function draw(ctx) {
+  ctx.strokeStyle = hsl(200, 100, 60); ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 430, 0, TAU); ctx.stroke();
+  ctx.fillStyle = hsl(hits * 10, 100, 65);
+  ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+}
+function status() { return 'Ударов: ' + hits; }
+\`\`\``;
+
+  const clip = (s, n) => String(s || '').slice(0, n);
+
+  function promptNew(request) {
+    return `You write a small "satisfying" looping animation for a TikTok-style feed of hypnotic physics videos (balls in spinning rings, growing balls, marble runs and the like). The viewer described the video they want, in Russian (it may be casual or spoken):
+"""${clip(request, 600)}"""
+
+Invent a visually striking version of exactly that.
+
+${RULES}
+
+${EXAMPLE}`;
+  }
+
+  function promptEdit(code, request) {
+    return `Here is the code of a "satisfying" looping animation in a TikTok-style feed:
+\`\`\`js
+${clip(code, 30000)}
+\`\`\`
+The viewer asks to change it (in Russian, may be casual or spoken):
+"""${clip(request, 600)}"""
+
+Rewrite the code with that change and keep everything else as it was. Update TITLE and CAPTION if they no longer fit.
+
+${RULES}`;
+  }
+
+  function promptFix(code, error, request) {
+    return `This code of a "satisfying" looping animation failed with the error: ${clip(error, 400)}
+The viewer originally asked for: """${clip(request, 600)}"""
+\`\`\`js
+${clip(code, 30000)}
+\`\`\`
+
+Find and fix the bug. Return the complete working code.
+
+${RULES}`;
+  }
+
+  // достаём код, заголовок и подпись из ответа
+  function extract(text) {
+    const m = String(text || '').match(/```(?:javascript|js)?[^\n]*\n([\s\S]*?)(?:```|$)/);
+    const code = (m ? m[1] : String(text || '')).trim();
+    const title = ((code.match(/\/\/\s*TITLE:\s*(.+)/) || [])[1] || '').trim().slice(0, 40);
+    const caption = ((code.match(/\/\/\s*CAPTION:\s*(.+)/) || [])[1] || '').trim().slice(0, 140);
+    const ok = /function\s+draw\s*\(|draw\s*=/.test(code);
+    return { code, title, caption, ok };
+  }
+
+  window.GenSim = GenSim;
+  window.Gen = { supported, promptNew, promptEdit, promptFix, extract };
+})();
+
+</script>
+  <script>
+/* Лента: вертикальные «видео»-карточки, крутится только та, что на экране. */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const feed = $('#feed'), tpl = $('#cardTpl'), btnSound = $('#btnSound');
+  const S = { sound: true, started: false, active: null, cards: [], section: 'ball' };
+  const byEl = new Map();
+
+  // разделы: в шариках, кубиках и треугольниках — одни и те же видео, только фигуры разные
+  const SHAPE_ORDER = ['freeze', 'classic', 'spiral', 'multiply', 'duel', 'grow', 'chaos'];
+  const SECTIONS = {
+    ball: { order: SHAPE_ORDER, make: (p) => Sims.presets[p]('ball') },
+    cube: { order: SHAPE_ORDER, make: (p) => Sims.presets[p]('cube') },
+    triangle: { order: SHAPE_ORDER, make: (p) => Sims.presets[p]('triangle') },
+    fractal: { order: Sims.FRACTAL_KINDS, make: (k) => Sims.fractals[k]() },
+    misc: { order: Sims.MISC_KINDS, make: (k) => Sims.misc[k]() },
+  };
+  const NICKS = ['zalipalka', 'shariki.asmr', 'krugi_i_tochka', 'antistress.tv', 'ne_mogu_otorvatsya', 'kolca_3000'];
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '').replace('.', ',') + 'M'
+    : n >= 1e3 ? (n / 1e3).toFixed(1).replace('.0', '').replace('.', ',') + 'K' : String(n));
+
+  // первая «пачка» — по порядку, дальше — перемешано, без повтора подряд
+  let queue = SHAPE_ORDER.slice().reverse(), lastPreset = null;
+  function nextPreset() {
+    if (!queue.length) {
+      queue = shuffle(SECTIONS[S.section].order);
+      if (queue[queue.length - 1] === lastPreset) [queue[0], queue[queue.length - 1]] = [queue[queue.length - 1], queue[0]];
+    }
+    return (lastPreset = queue.pop());
+  }
+
+  let toastT = 0;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  /* ---------- карточка ---------- */
+  function makeCard(cfg, meta = {}) {
+    const preset = cfg ? 'custom' : nextPreset();
+    cfg = cfg || SECTIONS[S.section].make(preset);
+    const el = tpl.content.firstElementChild.cloneNode(true);
+    const q = (s) => el.querySelector(s);
+    const card = {
+      el, preset, cfg, idx: 0, sim: null, liked: false,
+      likes: meta.likes ?? Math.round(8000 + Math.random() * 900000),
+      canvas: q('canvas'), bar: q('.progress i'), likeBtn: q('.like'),
+    };
+    if (preset === 'custom') el.classList.add('custom');
+    el.classList.toggle('gen', cfg.type === 'gen');
+    q('.caption b').textContent = '@' + (meta.nick || NICKS[(Math.random() * NICKS.length) | 0]);
+    setCaption(card);
+    q('.like .n').textContent = fmt(card.likes);
+
+    card.likeBtn.addEventListener('click', () => setLike(card, !card.liked));
+    q('.share').addEventListener('click', () => share());
+    q('.again').addEventListener('click', () => {
+      if (card.sim && card.sim.ok === false) changeCard(card, card.cfg);   // сломанный код — перезапускаем поток
+      else { ensureSim(card); card.sim.reset(); }
+      toast('Заново ↻');
+    });
+    q('.tune').addEventListener('click', () => {
+      if (S.active !== card) card.el.scrollIntoView({ block: 'start' });
+      if (window.Maker) Maker.open();
+    });
+
+    // двойной тап — лайк с сердечком (холст меняется, поэтому слушаем «телефон»)
+    let lastTap = 0, lx = 0, ly = 0;
+    q('.phone').addEventListener('pointerup', (e) => {
+      if (e.target.closest('button, .actions, .gen-error')) return;
+      const now = performance.now();
+      if (now - lastTap < 320 && Math.hypot(e.clientX - lx, e.clientY - ly) < 40) {
+        heartAt(card, e); setLike(card, true); lastTap = 0;
+      } else { lastTap = now; lx = e.clientX; ly = e.clientY; }
+    });
+
+    byEl.set(el, card);
+    return card;
+  }
+
+  function reindex() { S.cards.forEach((c, i) => { c.idx = i; }); }
+
+  function appendCard(card) {
+    S.cards.push(card);
+    feed.append(card.el);
+    reindex();
+    io.observe(card.el);
+  }
+
+  function setCaption(card) {
+    const t = card.cfg.type, sh = card.cfg.shape;
+    const tags = t === 'gen' ? '#залипалка #придумалИИ' : t === 'fractal' ? '#залипалка #фрактал #асмр'
+      : ['pack', 'pendulum', 'strings'].includes(t) ? '#залипалка #асмр #антистресс'
+      : `#залипалка #асмр ${sh === 'cube' ? '#кубик' : sh === 'triangle' ? '#треугольник' : '#шарик'}`;
+    card.el.querySelector('.caption span').textContent = `${card.cfg.caption} ${tags}`;
+  }
+
+  // холст, отданный потоку, назад не вернуть — для нового видео ставим новый
+  function dropSim(card) {
+    if (!card.sim) return;
+    if (card.sim.destroy) card.sim.destroy(); else card.sim.release();
+    card.sim = null;
+    const cv = document.createElement('canvas');
+    card.canvas.replaceWith(cv);
+    card.canvas = cv;
+  }
+  const near = (c) => S.active && Math.abs(c.idx - S.active.idx) <= 1;
+
+  // поменять видео на карточке: новые настройки (или новый код), новый раунд
+  function changeCard(card, cfg) {
+    card.cfg = cfg;
+    dropSim(card);
+    const err = card.el.querySelector('.gen-error');
+    if (err) err.remove();
+    card.el.classList.toggle('gen', cfg.type === 'gen');
+    setCaption(card);
+    if (near(card) || !S.active) {
+      ensureSim(card);
+      card.sim.resize();
+      card.sim.draw();
+      if (card.sim.setActive) card.sim.setActive(card === S.active);
+    }
+    card.el.querySelector('.phone').animate(
+      [{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 450, easing: 'ease-out' });
+  }
+  function changeActive(cfg) {
+    if (!S.active) return false;
+    changeCard(S.active, cfg);
+    return true;
+  }
+
+  // отдельное новое видео — встаёт сразу после того, что на экране, и лента прокручивается к нему
+  function addCustom(cfg) {
+    const card = makeCard(cfg, { nick: 'ты', likes: 0 });
+    const pos = S.active ? S.active.idx + 1 : 0;
+    const next = S.cards[pos];
+    S.cards.splice(pos, 0, card);
+    feed.insertBefore(card.el, next ? next.el : null);
+    reindex();
+    io.observe(card.el);
+    ensureSim(card);
+    card.sim.resize();
+    card.sim.draw();
+    requestAnimationFrame(() => card.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    return card;
+  }
+
+  function setLike(card, on) {
+    card.liked = on;
+    card.likeBtn.classList.toggle('on', on);
+    card.likeBtn.querySelector('.n').textContent = fmt(card.likes + (on ? 1 : 0));
+  }
+
+  function heartAt(card, e) {
+    const phone = card.el.querySelector('.phone'), r = phone.getBoundingClientRect();
+    const h = document.createElement('div');
+    h.className = 'heart-pop';
+    h.style.left = e.clientX - r.left + 'px';
+    h.style.top = e.clientY - r.top + 'px';
+    h.style.setProperty('--r', (Math.random() * 40 - 20).toFixed(0) + 'deg');
+    h.innerHTML = card.likeBtn.querySelector('svg').outerHTML;
+    phone.append(h);
+    setTimeout(() => h.remove(), 950);
+  }
+
+  async function share() {
+    const url = location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Залипалка', url });
+      else { await navigator.clipboard.writeText(url); toast('Ссылка скопирована 📋'); }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована 📋'); }
+      catch { toast('Не получилось скопировать ссылку'); }
+    }
+  }
+
+  /* ---------- какая карточка сейчас на экране ---------- */
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) { const c = byEl.get(e.target); if (c) activate(c); }
+    }
+  }, { root: feed, threshold: 0.6 });
+
+  function ensureSim(c) { if (!c.sim) c.sim = Sims.create(c.canvas, c.cfg); }
+
+  function activate(card) {
+    if (S.active === card) return;
+    S.active = card;
+    for (const c of S.cards) {
+      const d = Math.abs(c.idx - card.idx);
+      if (d <= 1) { ensureSim(c); c.sim.resize(); c.sim.draw(); }   // соседи — нарисованы, чтобы при свайпе не было пусто
+      else if (d > 2 && c.sim) {                                    // дальние — освобождаем память
+        if (c.sim.destroy) dropSim(c); else c.sim.release();
+      }
+      if (c.sim && c.sim.setActive) c.sim.setActive(c === card);    // код от ИИ работает только на экране
+    }
+    while (S.cards.length - card.idx < 4) appendCard(makeCard());   // бесконечная лента
+  }
+
+  function go(dir) {
+    const i = (S.active ? S.active.idx : 0) + dir;
+    const c = S.cards[i];
+    if (c) c.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- главный цикл ---------- */
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    const c = S.active;
+    if (c && c.sim && !document.hidden) {
+      c.sim.step(dt);
+      c.sim.draw();
+      c.bar.style.transform = `scaleX(${c.sim.progress().toFixed(3)})`;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- управление ---------- */
+  function setSound(on) {
+    S.sound = on;
+    Sound.init();
+    Sound.setEnabled(on);
+    btnSound.textContent = on ? '🔊' : '🔇';
+    btnSound.classList.toggle('off', !on);
+  }
+  btnSound.addEventListener('click', () => { setSound(!S.sound); toast(S.sound ? 'Звук включён 🔊' : 'Звук выключен 🔇'); });
+  $('#navUp').addEventListener('click', () => go(-1));
+  $('#navDown').addEventListener('click', () => go(1));
+
+  const startEl = $('#start');
+  function start() {
+    if (S.started) return;
+    S.started = true;
+    setSound(true);
+    startEl.classList.add('hide');
+  }
+  startEl.addEventListener('click', start);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (document.body.classList.contains('maker-open')) return;
+    if (!S.started && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(); return; }
+    if (['ArrowDown', 'PageDown', 'j'].includes(e.key)) { e.preventDefault(); go(1); }
+    else if (['ArrowUp', 'PageUp', 'k'].includes(e.key)) { e.preventDefault(); go(-1); }
+    else if (e.key === 'm' || e.key === 'ь') setSound(!S.sound);
+    else if (e.key === 'r' || e.key === 'к') { if (S.active && S.active.sim) S.active.sim.reset(); }
+  });
+
+  let rT = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(rT);
+    rT = setTimeout(() => {
+      for (const c of S.cards) if (c.sim && S.active && Math.abs(c.idx - S.active.idx) <= 1) { c.sim.resize(); c.sim.draw(); }
+    }, 100);
+  });
+
+  /* ---------- разделы сверху: шарики, кубики, треугольники, фракталы ---------- */
+  const tabs = $('#tabs');
+  function setSection(sec) {
+    if (!SECTIONS[sec]) return;
+    for (const b of tabs.querySelectorAll('button')) {
+      b.classList.toggle('on', b.dataset.sec === sec);
+      if (b.dataset.sec === sec) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+    if (sec === S.section) { go(-(S.active ? S.active.idx : 0)); return; } // повторное нажатие — к началу
+    S.section = sec;
+    for (const c of S.cards) {
+      io.unobserve(c.el);
+      if (c.sim) { if (c.sim.destroy) c.sim.destroy(); else c.sim.release(); }
+      byEl.delete(c.el);
+      c.el.remove();
+    }
+    S.cards = []; S.active = null;
+    queue = SECTIONS[sec].order.slice().reverse(); lastPreset = null;
+    feed.scrollTop = 0;
+    for (let i = 0; i < 4; i++) appendCard(makeCard());
+  }
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sec]');
+    if (b) { start(); setSection(b.dataset.sec); }
+  });
+
+  /* ---------- код от ИИ сломался или завис ---------- */
+  function showGenError(card, msg) {
+    let ov = card.el.querySelector('.gen-error');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'gen-error';
+      ov.innerHTML = '<div class="ge-box"><div class="ge-ic">😵‍💫</div><b>Код от ИИ сломался</b><small></small>'
+        + '<button class="ge-fix">🔧 Починить</button><button class="ge-again">↻ Перезапустить</button></div>';
+      card.el.querySelector('.phone').append(ov);
+      ov.querySelector('.ge-fix').addEventListener('click', () => window.Maker && Maker.fix(card, ov.dataset.msg));
+      ov.querySelector('.ge-again').addEventListener('click', () => changeCard(card, card.cfg));
+    }
+    ov.dataset.msg = msg;
+    ov.querySelector('small').textContent = msg;
+    ov.querySelector('.ge-fix').hidden = !(window.Maker && Maker.canFix());
+  }
+  window.addEventListener('gen-fail', (e) => {
+    const { sim, message } = e.detail;
+    const card = S.cards.find((c) => c.sim === sim);
+    if (!card) return;
+    showGenError(card, message);
+    // только что написанный код — одна попытка починить сама, без нажатий
+    if (card.cfg.autoFix && window.Maker && Maker.canFix()) { card.cfg.autoFix = false; Maker.fix(card, message); }
+  });
+
+  window.Feed = {
+    addCustom, changeActive, changeCard, setSection, toast, start, state: S,
+    current: () => S.active,
+    near,
+  };
+  for (let i = 0; i < 4; i++) appendCard(makeCard());
+  requestAnimationFrame(loop);
+})();
+
+</script>
+  <script>
+/* «Что поменять?»: пишешь или говоришь — и меняется видео, которое сейчас на экране.
+   Просьбу понимает Claude; где Claude недоступен — разбираем текст по ключевым словам.
+   Если настройками просьбу не выразить — Claude пишет код новой залипалки (см. gen.js). */
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const root = $('#maker'), ta = $('#makerText'), btnGo = $('#makerGo'), btnNew = $('#makerNew'), btnRun = $('#makerRun'),
+    btnMic = $('#makerMic'), note = $('#makerNote'), form = $('#makerForm'), nowEl = $('#makerNow'),
+    btnStop = $('#makerStop'), btnMake = $('#btnMake');
+  let sampler = null, busy = false, gen = null;
+
+  // настройки видео на экране
+  const current = () => {
+    const c = Feed.current();
+    return Sims.normalizeSpec(c && c.cfg.spec ? c.cfg.spec : Sims.SPEC_DEFAULT);
+  };
+
+  /* ---------- возможности страницы (есть только на опубликованной странице) ---------- */
+  const cl = window.claude && typeof window.claude.use === 'function' ? window.claude : null;
+  if (cl) {
+    cl.use('sample').then((s) => { sampler = s || null; }).catch(() => {});
+    cl.use('dictation').then(setupDictation).catch(() => {});
+  }
+
+  /* ---------- открыть / закрыть ---------- */
+  function open() {
+    const c = Feed.current(), isGen = !!(c && c.cfg.type === 'gen');
+    root.classList.toggle('is-gen', isGen);
+    nowEl.textContent = c ? `«${c.cfg.title}»` : '';
+    btnNew.textContent = sampler ? '🧪 Придумать совсем новое — ИИ напишет код' : '＋ Сделать отдельным новым видео';
+    if (!isGen) fillControls(current());
+    if (!gen) note.textContent = isGen && sampler ? 'Это видео придумал ИИ — напиши, что в нём поменять, и он перепишет код' : '';
+    root.classList.add('open');
+    document.body.classList.add('maker-open');
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => ta.focus(), 200);
+  }
+  function close() {
+    root.classList.remove('open');
+    document.body.classList.remove('maker-open');
+    if (dictation.listening && dictation.d) dictation.d.stop().catch(() => {});
+  }
+  btnMake.addEventListener('click', open);
+  btnStop.addEventListener('click', () => { if (gen) gen.ctrl.abort(); });
+  $('#makerClose').addEventListener('click', close);
+  root.addEventListener('click', (e) => { if (e.target === root) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('open')) close(); });
+
+  btnGo.addEventListener('click', () => make(ta.value, false));
+  btnNew.addEventListener('click', () => make(ta.value, true));
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); make(ta.value, false); } });
+  $('#makerChips').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) make(b.textContent, false);
+  });
+  btnRun.addEventListener('click', () => {
+    const base = current(), s = readControls(base);
+    if (!Sims.sameSpec(s, base)) {
+      s.caption = ''; s.winText = '';
+      if (s.title === base.title) s.title = '';
+    }
+    apply(s, false);
+  });
+
+  /* ---------- главное: просьба → изменённое видео ---------- */
+  async function make(text, asNew) {
+    text = (text || '').trim();
+    if (!text) { ta.focus(); note.textContent = 'Напиши или скажи, что поменять 🙂'; return; }
+    if (gen) { note.textContent = 'ИИ ещё пишет код ⏳ Подожди или нажми «Остановить»'; return; }
+    if (busy) return;
+    const card = Feed.current();
+    // видео, которое придумал ИИ, меняет тоже ИИ — переписывая код; «совсем новое» — сразу новый код
+    if (sampler && asNew) return generate(text, null);
+    if (sampler && card && card.cfg.type === 'gen') return generate(text, card);
+    const base = current();
+    busy = true;
+    btnGo.disabled = btnNew.disabled = true;
+    btnGo.textContent = 'Думаю…';
+    note.textContent = sampler ? 'Claude меняет залипалку…' : '';
+    let spec = null, fits = true;
+    if (sampler) {
+      try {
+        const r = await askClaude(text, base);
+        fits = !hasFalseFits(r);
+        spec = fromClaude(r, base);
+      } catch (e) {
+        const code = e && e.code;
+        if (OFF_CODES.includes(code)) sampler = null;
+        if (code === 'rate_limited') Feed.toast('Claude сейчас занят — разобрал сам');
+      }
+    }
+    busy = false;
+    btnGo.disabled = btnNew.disabled = false;
+    btnGo.textContent = 'Поменять ✨';
+    // в настройки не влезает (другие фигуры, предметы, механика) — пусть ИИ напишет код
+    if (!fits && sampler) return generate(text, card);
+    if (!spec || Sims.sameSpec(spec, base)) spec = parseLocal(text, base);
+    if (Sims.sameSpec(spec, base) && !asNew) {
+      if (sampler && card) return generate(text, card);
+      note.textContent = 'Не понял, что поменять 🤔 Попробуй: «быстрее», «5 шариков», «всё розовое», «спиралью», «без гравитации». '
+        + 'Придумывать совсем новое умеет ИИ — это работает, когда страница открыта в claude.ai';
+      return;
+    }
+    note.textContent = '';
+    ta.value = '';
+    apply(spec, asNew);
+  }
+
+  function apply(spec, asNew) {
+    const cfg = Sims.fromSpec(spec);
+    Feed.start();
+    if (asNew || !Feed.changeActive(cfg)) Feed.addCustom(cfg);
+    fillControls(cfg.spec);
+    close();
+    Feed.toast(asNew ? 'Готово ✨ Новое видео в ленте' : 'Поменял ✨');
+  }
+
+  /* ---------- ИИ пишет код новой залипалки ---------- */
+  const OFF_CODES = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+  const lines = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'строка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'строки' : 'строк'}`;
+
+  function setGenBusy(on, label) {
+    btnGo.disabled = btnNew.disabled = on;
+    btnGo.textContent = on ? label : 'Поменять ✨';
+    btnStop.hidden = !on;
+    btnMake.classList.toggle('busy', on);
+    btnMake.textContent = on ? '⏳ ИИ пишет…' : '✨ Своя';
+    if (on) note.textContent = 'Claude придумывает и пишет код — обычно 20–60 секунд. Можно закрыть панель и листать дальше.';
+    fixButton(on ? 'Чиню…' : null);
+  }
+  function fixButton(label) {
+    const b = gen && gen.target && gen.target.el.querySelector('.ge-fix');
+    if (!b) return;
+    b.disabled = !!label;
+    b.textContent = label || '🔧 Починить';
+  }
+  function genProgress(text, label) {
+    const n = (String(text || '').match(/\n/g) || []).length;
+    if (n < 3) return;
+    btnGo.textContent = `${label} ${lines(n)}`;
+    btnMake.textContent = `⏳ ${lines(n)}`;
+    fixButton(`Чиню… ${lines(n)}`);
+  }
+
+  // target — карточка, которую меняем (null — новое видео в ленте); fixErr — текст ошибки, если чиним
+  async function generate(request, target, fixErr) {
+    if (gen) { Feed.toast('ИИ ещё пишет прошлый код ⏳'); return; }
+    if (!sampler) { note.textContent = 'Придумывать новое умеет ИИ (Claude) — это работает, когда страница открыта в claude.ai'; return; }
+    if (!window.Gen || !Gen.supported) { note.textContent = 'Этот браузер не умеет запускать код от ИИ — открой страницу в свежем Chrome, Edge или Safari'; return; }
+    const prev = target && target.cfg.type === 'gen' ? target.cfg : null;
+    if (fixErr && !prev) return;
+    const prompt = fixErr ? Gen.promptFix(prev.code, fixErr, prev.request)
+      : prev ? Gen.promptEdit(prev.code, request) : Gen.promptNew(request);
+    const label = fixErr ? 'Чиню…' : prev ? 'Переписываю…' : 'Пишу код…';
+    gen = { ctrl: new AbortController(), target };
+    setGenBusy(true, label);
+    let res = null, err = null;
+    try {
+      res = await sampler(prompt, {
+        modelTier: 'default', signal: gen.ctrl.signal, cache: false,
+        onText: ({ text }) => genProgress(text, label),
+      });
+    } catch (e) { err = e || { code: 'error' }; }
+    setGenBusy(false);
+    gen = null;
+    const x = res && Gen.extract(res.text);
+    if (err || !x || !x.ok) {
+      const code = err ? err.code || (err.name === 'AbortError' ? 'cancelled' : '') : 'bad_answer';
+      if (OFF_CODES.includes(code)) sampler = null;
+      const [long, short] = code === 'cancelled' ? ['Остановил ⏹', 'Остановил ⏹']
+        : code === 'rate_limited' ? ['Лимит Claude на сейчас закончился — попробуй чуть позже', 'Лимит Claude — попробуй позже']
+        : code === 'not_granted' ? ['Без разрешения обращаться к Claude ИИ не сможет придумать новое', 'Нет разрешения для Claude']
+        : OFF_CODES.includes(code) ? ['ИИ на этой странице сейчас выключен', 'ИИ выключен']
+        : code === 'bad_answer' ? ['ИИ ответил без кода — попробуй ещё раз или скажи по-другому', 'ИИ ответил без кода 😕']
+        : [`Не получилось: ${(err && (err.message || err.code)) || 'ошибка'}`, 'ИИ не справился 😕'];
+      note.textContent = long;
+      if (!root.classList.contains('open')) Feed.toast(short);
+      return;
+    }
+    const cfg = {
+      type: 'gen', code: x.code,
+      title: x.title || (prev && prev.title) || 'Придумал ИИ ✨',
+      caption: x.caption || (prev && prev.caption) || 'Залипалка, которую придумал ИИ',
+      bgHue: prev ? prev.bgHue : Math.round(200 + Math.random() * 140) % 360,
+      request: fixErr ? prev.request : prev ? `${prev.request}; потом: ${request}` : request,
+      autoFix: !fixErr, // свежий код при первой ошибке один раз чинится сам
+    };
+    Feed.start();
+    let card;
+    if (target && Feed.state.cards.includes(target)) { Feed.changeCard(target, cfg); card = target; }
+    else card = Feed.addCustom(cfg);
+    if (Feed.current() !== card) card.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!fixErr) ta.value = '';
+    note.textContent = '';
+    close();
+    Feed.toast(fixErr ? 'Починил 🔧' : prev ? 'Переписал ✨' : 'Готово ✨ Это придумал ИИ');
+  }
+
+  function fix(card, message) {
+    if (!card || card.cfg.type !== 'gen') return;
+    generate('', card, message || 'ошибка');
+  }
+
+  /* ---------- Claude: просьба → настройки ---------- */
+  const SETTINGS = `"fits": false when the request needs something these settings cannot express — square or triangular containers instead of rings, other objects (a maze, cups, dominoes, a snake, planets, water, letters, emoji), other fractals, different mechanics or a different scene; otherwise true. When false, copy the other values unchanged.
+"mode": "rings" | "grow" | "freeze" | "fractal" | "pack" | "pendulum" | "strings"
+"container": "trapezoid" | "heart" | "star" | "triangle" | "square" — the figure that circles fill in pack mode
+"shape": "ball" | "cube" | "triangle" — what the moving objects look like in rings, grow and freeze modes
+"fractal": "tree" | "dragon" | "koch" | "sierpinski" | "pythagoras" — which fractal grows in fractal mode (branching tree, dragon curve, Koch snowflake, Sierpinski triangle, Pythagoras tree)
+"title": catchy Russian headline shown above the animation, at most 28 characters, may end with one emoji
+"caption": one short Russian sentence for the caption under the video
+"winText": short Russian exclamation shown when the round ends, uppercase, at most 16 characters, may include one emoji
+"rings": integer 3-40
+"spin": 0.1-4, ring rotation speed (1.1 normal, 2.5 fast, 0.4 slow)
+"gap": 15-120, gap width in degrees (36 normal)
+"dir": "alternate" (neighbouring rings spin opposite ways) | "same" | "spiral" (gaps lined up in a spiral)
+"balls": integer 1-6, balls at the start
+"race": true if the balls compete (each its own colour, score per colour)
+"spawn": integer 0-3, extra balls added each time a ring breaks
+"collide": true if balls bounce off each other
+"ballSize": 5-30, ball radius (15 normal)
+"thickness": 3-24, ring thickness (11 normal)
+"gravity": 0-3000 (1500 normal, 0 weightless)
+"rainbow": true for rainbow colours, false for one colour
+"hue": 0-360, the colour when rainbow is false (0 red, 30 orange, 50 yellow, 125 green, 185 cyan, 220 blue, 275 purple, 320 pink)
+"growth": 1-12, percent the ball grows per bounce in grow mode (5 normal)
+"life": 1-10, seconds a ball moves before it freezes in freeze mode (3 normal); spin, gap, thickness, ballSize and gravity also apply to the freeze ring`;
+
+  function askClaude(text, base) {
+    const prompt = `You edit a "satisfying" looping animation in a TikTok-style feed.
+Mode "rings": balls bounce under gravity inside concentric spinning rings; each ring has a gap, and when a ball slips through a gap that ring shatters. Mode "grow": one ball bounces inside a single circle, grows on every bounce and finally pops. Mode "freeze": one spinning ring with a gap; balls appear one at a time from the centre, each bounces for "life" seconds, then freezes in place but stays solid, so later balls bounce off it; this goes on until a ball escapes through the gap. Mode "fractal": a fractal grows step by step from a single shape; "spin" is its speed, "rainbow"/"hue" its colours, other settings do not apply. Mode "pack": circles appear one by one inside a figure, each the biggest that still fits, smaller and smaller until they reach the corners. Mode "pendulum": a pendulum wave of 16 balls. Mode "strings": points on a circle joined by threads, a times-table pattern that keeps changing. In these three modes "spin" is speed and "rainbow"/"hue" are colours.
+
+Settings, as JSON keys:
+${SETTINGS}
+
+The animation on screen right now has these settings:
+${JSON.stringify(base)}
+
+The viewer asks (Russian, may be casual or spoken): """${text.slice(0, 400)}"""
+
+Treat the request as a change to the current animation: change what the request asks for and copy every other value unchanged. If it describes a whole new animation, set everything it needs. Then write a new "title", "caption" and "winText" that fit the result.
+Reply with ONLY the complete JSON object with all the keys above.`;
+    return sampler.json(prompt, { modelTier: 'quick' });
+  }
+
+  function hasFalseFits(r) {
+    if (!r || typeof r !== 'object') return false;
+    return r.fits === false || r.fits === 'false' || Object.values(r).some((v) => v && typeof v === 'object' && (v.fits === false || v.fits === 'false'));
+  }
+
+  // берём из ответа только известные ключи, остальное — как было
+  function fromClaude(r, base) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    const known = (o) => Sims.SPEC_KEYS.some((k) => k in o);
+    if (!known(r)) {
+      const inner = Object.values(r).find((v) => v && typeof v === 'object' && !Array.isArray(v) && known(v));
+      if (!inner) return null;
+      r = inner;
+    }
+    const s = { ...base, title: '', caption: '', winText: '' };
+    for (const k of Sims.SPEC_KEYS) if (k in r && r[k] !== null && r[k] !== undefined) s[k] = r[k];
+    return Sims.normalizeSpec(s);
+  }
+
+  /* ---------- запасной вариант: разбор по ключевым словам ---------- */
+  const NUMW = { один: 1, одна: 1, одного: 1, два: 2, две: 2, двух: 2, три: 3, трех: 3, четыре: 4, четырех: 4, пять: 5, пяти: 5,
+    шесть: 6, шести: 6, семь: 7, восемь: 8, девять: 9, десять: 10, пятнадцать: 15, двадцать: 20, тридцать: 30, сорок: 40, пятьдесят: 50 };
+  const NUM_RE = new RegExp(`([^а-я])(${Object.keys(NUMW).join('|')})(?=[^а-я])`, 'g');
+  const COLOR_WORDS = [[/красн/, 0], [/оранж/, 28], [/желт|золот/, 50], [/зелен|салатов|изумруд/, 125], [/бирюз|голуб/, 185],
+    [/[^а-я]син(ий|яя|ее|ие|его|ей|им|их|ими|юю|ем|им)[^а-я]/, 222], [/фиолет|сирен|лилов/, 275], [/розов|малинов/, 320]];
+
+  function parseLocal(raw, base) {
+    let t = ` ${raw.toLowerCase().replace(/ё/g, 'е')} `;
+    t = t.replace(NUM_RE, (m, p, w) => p + NUMW[w]);
+    const s = { ...base };
+    const has = (re) => re.test(t);
+    const num = (re) => { const m = t.match(re); return m ? Number(m[1]) : null; };
+
+    // режим
+    if (has(/замерз|заморо|заморажив|морози|леден|ледян|застыва|застыв|замира/)) s.mode = 'freeze';
+    else if (has(/раст|надува|увеличива|лопа/)) s.mode = 'grow';
+    else if (has(/кол(ец|ьц)/) && (s.mode !== 'freeze' || has(/\d+\s*(?:[а-я]+\s+)?колец/))) s.mode = 'rings';
+    // фигура: кубики, треугольники или снова шарики
+    if (has(/куб|квадрат/)) s.shape = 'cube';
+    else if (has(/треугол/) && !has(/серпинск/)) s.shape = 'triangle';
+    else if (has(/круглы|обратно шар|снова шар|шары вместо|шарики вместо|на шарики|в шарики/)) s.shape = 'ball';
+    // фракталы
+    const FR = [[/дерев\S* пифагор|пифагор/, 'pythagoras'], [/дракон/, 'dragon'], [/снежинк|коха/, 'koch'], [/серпинск/, 'sierpinski'], [/дерев/, 'tree']];
+    const fr = FR.find(([re]) => re.test(t));
+    if (fr) { s.mode = 'fractal'; s.fractal = fr[1]; }
+    else if (has(/фрактал/)) s.mode = 'fractal';
+    // разное: круги заполняют фигуру, маятники, нитки
+    const CT = [[/трапец/, 'trapezoid'], [/сердц|сердечк/, 'heart'], [/звезд/, 'star']];
+    const ct = CT.find(([re]) => re.test(t));
+    if (ct) { s.mode = 'pack'; s.container = ct[1]; }
+    else if (has(/заполн|упаков/) || s.mode === 'pack') {
+      if (has(/заполн|упаков/)) s.mode = 'pack';
+      if (has(/треугол/)) s.container = 'triangle';
+      else if (has(/квадрат/)) s.container = 'square';
+    } else if (has(/маятник/)) s.mode = 'pendulum';
+    else if (has(/нитк|нитей|струн|кардиоид/)) s.mode = 'strings';
+    const sec = t.match(/(\d+(?:[.,]\d+)?)\s*(?:сек|с[^а-я])/);
+    if (sec && s.mode === 'freeze') s.life = Number(sec[1].replace(',', '.'));
+    else if (s.mode === 'freeze' && has(/дольше|подольше/)) s.life += 1.5;
+    else if (s.mode === 'freeze' && has(/короче|покороче|быстрее замерз/)) s.life -= 1;
+
+    // количество
+    const plus = t.match(/\+\s*(\d+)/);
+    if (plus) { s.spawn = +plus[1]; t = t.replace(plus[0], ' '); }
+    else if (has(/без размнож|не размнож|без добав|без новых/)) s.spawn = 0;
+    else if (has(/размнож|умнож|клонир|за кажд\S* кол|за кольц/)) s.spawn = Math.max(s.spawn, 2);
+    const rings = num(/(\d+)\s*(?:[а-я]+\s+)?кол(?:ец|ьц)/);
+    if (rings) s.rings = rings;
+    else if (has(/больше кол|побольше кол/)) s.rings += 8;
+    else if (has(/меньше кол|поменьше кол/)) s.rings -= 4;
+    const balls = num(/(\d+)\s*(?:[а-я]+\s+)?(?:шар|куб|треуг|фигур)/);
+    if (balls) s.balls = balls;
+    else if (has(/больше (?:шар|куб|треуг|фигур)/)) s.balls += 2;
+    else if (has(/меньше (?:шар|куб|треуг|фигур)/)) s.balls -= 1;
+
+    // скорость
+    const fast2 = has(/(очень|супер|безумн|бешен|сумасшедш)\S*\s+быстр|безумн|бешен|турбо|молни/);
+    const fast = fast2 || has(/быстр/);
+    const slow2 = has(/очень\s+медлен|еле\s+крут/);
+    const slow = slow2 || has(/медлен|спокойн|плавн|расслаб|медитат|лениво|тише/);
+    if (s.mode === 'grow') {
+      if (fast) s.growth = Math.min(12, s.growth * (fast2 ? 2 : 1.6));
+      else if (slow) s.growth = Math.max(1, s.growth * 0.6);
+    } else if (fast) s.spin = Math.max(s.spin * (fast2 ? 2 : 1.6), fast2 ? 3.2 : 1.8);
+    else if (slow2) s.spin = 0.3;
+    else if (slow) s.spin = Math.min(s.spin * 0.55, 0.7);
+
+    // как крутятся
+    if (has(/без спирал|не спирал|в разные стороны|вразнобой|навстречу/)) s.dir = 'alternate';
+    else if (has(/спирал/)) s.dir = 'spiral';
+    else if (has(/в одну сторону|синхрон/)) s.dir = 'same';
+
+    // соревнование и столкновения
+    const raceWords = has(/гонк|сорев|битв|дуэл|против|vs|дерут|сраж|кто быстрее|кто первы|кто кого|баттл/);
+    if (has(/без сорев|не сорев/)) s.race = false;
+    else if (raceWords) { s.race = true; s.balls = Math.max(2, s.balls); }
+    if (s.balls === 1) s.race = false;
+    if (has(/не толка|без столкн/)) s.collide = false;
+    else if (has(/сталкив|толка|столкн|бьются/)) s.collide = true;
+
+    // гравитация
+    if (has(/без гравитац|невесом|космос|антиграв/)) s.gravity = 0;
+    else if (has(/сильн\S* гравитац|тяжел|юпитер/)) s.gravity = 2700;
+    else if (has(/слаб\S* гравитац|легк|лун/)) s.gravity = 600;
+    else if (has(/гравитац/)) s.gravity = 1500;
+
+    // щели, шарики, кольца
+    if (has(/(широк|больш|огромн)\S* щел|щел\S* (шире|побольше|больше)|шире/)) s.gap = Math.max(s.gap * 1.6, 60);
+    else if (has(/(узк|маленьк|крошечн)\S* щел|щел\S* (поуже|уже|поменьше|меньше)|поуже/)) s.gap = Math.min(s.gap * 0.6, 25);
+    if (has(/(огромн|больш|гигантск|жирн|толст)\S*\s+(\S+\s+)?(?:шар|куб|треуг|фигур)|(?:шар|куб|треуг|фигур)\S* (побольше|больше)/)) s.ballSize = Math.max(s.ballSize * 1.6, 24);
+    else if (has(/(маленьк|крошечн|мелк|малюсеньк)\S*\s+(\S+\s+)?(?:шар|куб|треуг|фигур)|(?:шар|куб|треуг|фигур)\S* (поменьше|меньше)/)) s.ballSize = Math.min(s.ballSize * 0.6, 8);
+    if (has(/толст\S*\s+(\S+\s+)?кол|кол\S* толще|толще\s+(\S+\s+)?кол/)) s.thickness = 20;
+    else if (has(/тонк\S*\s+(\S+\s+)?кол|кол\S* тоньше|тоньше/)) s.thickness = 4;
+
+    // цвет
+    if (has(/радуг|радуж|разноцвет/)) s.rainbow = true;
+    else if (!raceWords) {
+      for (const [re, h] of COLOR_WORDS) if (re.test(t)) { s.rainbow = false; s.hue = h; break; }
+    }
+
+    const out = Sims.normalizeSpec(s);
+    if (!Sims.sameSpec(out, base)) { out.title = ''; out.caption = ''; out.winText = ''; } // заголовок подберётся сам
+    return out;
+  }
+
+  /* ---------- ползунки ---------- */
+  const SHOW = {
+    spin: (v) => (+v).toFixed(1), gap: (v) => `${v}°`, growth: (v) => `${v}%`, life: (v) => `${String(v).replace('.', ',')} с`,
+    gravity: (v) => (+v === 0 ? 'нет' : v), spawn: (v) => (+v ? `+${v}` : 'нет'),
+  };
+  function syncForm() {
+    form.dataset.mode = form.elements.mode.value;
+    form.dataset.rainbow = form.elements.rainbow.checked ? '1' : '0';
+    for (const b of form.querySelectorAll('[data-out]')) {
+      const k = b.dataset.out, v = form.elements[k].value;
+      b.textContent = SHOW[k] ? SHOW[k](v) : v;
+    }
+  }
+  function fillControls(spec) {
+    const s = Sims.normalizeSpec(spec);
+    for (const el of form.elements) {
+      if (!el.name || !(el.name in s)) continue;
+      if (el.type === 'checkbox') el.checked = !!s[el.name];
+      else el.value = s[el.name];
+    }
+    syncForm();
+  }
+  function readControls(base) {
+    const s = { ...base };
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      s[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+    }
+    return Sims.normalizeSpec(s);
+  }
+  form.addEventListener('input', syncForm);
+  form.addEventListener('submit', (e) => e.preventDefault());
+
+  /* ---------- голос ---------- */
+  const dictation = { d: null, listening: false };
+  function setupDictation(d) {
+    if (!d) return;
+    dictation.d = d;
+    btnMic.hidden = false;
+    let base = '', fin = '', heard = false;
+    const show = (partial) => { ta.value = [base, fin, partial].filter(Boolean).join(' '); };
+    d.onPartial(({ text }) => show(text));
+    d.onFinal(({ text }) => { fin = [fin, text].filter(Boolean).join(' '); heard = true; show(''); });
+    d.onState(({ state, reason }) => {
+      dictation.listening = state === 'listening';
+      btnMic.classList.toggle('on', dictation.listening);
+      if (dictation.listening) note.textContent = 'Слушаю… скажи, что поменять, и нажми на микрофон ещё раз';
+      else if (note.textContent.startsWith('Слушаю')) note.textContent = '';
+      // договорил — сразу меняем
+      if (state === 'idle' && heard && reason !== 'hidden' && root.classList.contains('open')) { heard = false; make(ta.value, false); }
+    });
+    btnMic.addEventListener('click', () => {
+      if (dictation.listening) { d.stop().catch(() => {}); return; }
+      base = ta.value.trim(); fin = ''; heard = false;
+      d.start().catch((e) => {
+        if (e && e.code === 'not_granted') { btnMic.hidden = true; note.textContent = 'Микрофон не разрешён — просто напиши 🙂'; }
+      });
+    });
+  }
+
+  window.Maker = {
+    open, close, parseLocal, fix,
+    canFix: () => !!sampler && !!(window.Gen && Gen.supported),
+    _testSampler(fn) { sampler = fn; }, // для проверки без опубликованной страницы
+  };
+})();
+
+</script>
+</body>
+</html>
